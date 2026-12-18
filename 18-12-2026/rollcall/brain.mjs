@@ -104,6 +104,8 @@ const BAD = ['collapse', 'gone', 'destroyed', 'broken', 'blocked', 'closed', 'fl
 const OK = ['is fine', 'looks fine', 'is open', 'is open again', 'still open', 'still standing', 'is still standing', 'is safe', 'is clear', 'looks normal', 'is intact', 'is ok', 'is dry', 'is passable', "hasn't collapsed", 'has not collapsed', 'ist offen', 'ist wieder offen', 'steht noch', 'ist frei', 'ist sicher', 'ist in ordnung', 'sieht normal aus'];
 const NEGATED_BAD = /\b(not|isn't|never|wasn't|nicht|kein|keine)\b[\w\säöüß]{0,14}(collapse|gone|destroyed|broken|blocked|closed|flooded|fire|burning|dangerous|eingestürzt|kaputt|gesperrt|überflutet|brennt|blockiert)/;
 const UNSURE = ["can't see", 'cannot see', "don't know", 'do not know', 'no idea', 'not sure', 'kann ich nicht sehen', 'weiß nicht', 'keine ahnung'];
+// A description instead of a name ("the big bridge next to the tower", "I don't know the name"): ask, don't file a report.
+const NO_NAME = ["don't know the name", 'do not know the name', "don't know its name", "don't know the bridge", 'big bridge', 'next to the tower'];
 
 export function useRules(world, state, from, text) {
   const out = EMPTY();
@@ -129,7 +131,7 @@ export function useRules(world, state, from, text) {
   if (!state2) return out;
   const same = state2 === 'bad' && state.facts.filter((f) => f.target === target && f.status !== 'clear').at(-1);
   const said = text.trim().replace(/[.!]+$/, ''), name = nameOf(world, target);
-  out.reports.push({ target, state: state2, summary: said.toLowerCase().includes(name.toLowerCase()) || world.kind === 'town' ? said : `${said} (${name})`, about: same ? same.id : null, sure: best.sure });
+  out.reports.push({ target, state: state2, summary: said.toLowerCase().includes(name.toLowerCase()) || world.kind === 'town' ? said : `${said} (${name})`, about: same ? same.id : null, sure: has(t, NO_NAME) ? false : best.sure });
   return out;
 }
 
