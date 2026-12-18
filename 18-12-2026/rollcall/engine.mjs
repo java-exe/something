@@ -69,11 +69,17 @@ export function createEngine(world, now = Date.now) {
   // ---- reports ----
   function computeStatus(f) {
     if (f.override) return f.override;
-    const votes = Object.values(f.votes);
+    // A caller who never said where they are cannot confirm a danger. They can still disagree.
+    const votes = Object.entries(f.votes).filter(([id, v]) => v !== 'bad' || person(id)?.location).map(([, v]) => v);
     const yes = votes.filter((v) => v === 'bad').length, no = votes.length - yes;
-    if (!yes) return f.wasBad ? 'false' : 'clear';
-    if (!no) return yes >= 2 ? 'confirmed' : 'unconfirmed';
-    return yes === no ? 'disputed' : yes > no ? 'confirmed' : 'false';
+    let status;
+    if (!yes) status = f.wasBad ? 'false' : 'clear';
+    else if (!no) status = yes >= 2 ? 'confirmed' : 'unconfirmed';
+    else status = yes === no ? 'disputed' : yes > no ? 'confirmed' : 'false';
+    // Once two callers confirmed a danger, more voices saying "it's fine" can only make it disputed.
+    // Clearing it then needs a human on the screen, so a handful of fake callers can't send a van into it.
+    if (f.wasConfirmed && (status === 'false' || status === 'clear')) status = 'disputed';
+    return status;
   }
 
   function findFact(r) {
@@ -108,6 +114,7 @@ export function createEngine(world, now = Date.now) {
   function settle(f, from = null) {
     const before = f.status;
     f.status = computeStatus(f);
+    if (f.status === 'confirmed') f.wasConfirmed = true;
     if (f.status === before) return;
     f.changedAt = now();
     log('fact', `${f.summary} (${f.status})`, { factId: f.id, from });

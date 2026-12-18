@@ -73,4 +73,12 @@ export const viennaScenarios = [
   ['We need to get out', [['3', 'We need to get out.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
   ['We have to get out', [['3', 'We have to get out.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
   ['Wir müssen raus', [['3', 'Wir müssen raus.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
+  // A judge's attack: three new caller numbers deny a danger two witnesses confirmed. A human must decide.
+  ['Fake callers deny a confirmed collapse', [['1', 'The Reichsbrücke collapsed.', 'bad:Reichsbrücke'], ['3', 'The Reichsbrücke collapsed, I saw it.', 'bad:Reichsbrücke'],
+    ['501', 'The Reichsbrücke is fine.', 'ok:Reichsbrücke'], ['502', 'The Reichsbrücke looks fine.', 'ok:Reichsbrücke'], ['503', 'The Reichsbrücke is fine.', 'ok:Reichsbrücke']],
+    { status: { [RB]: 'disputed' }, avoid: [RB] }],
+  // Unknown numbers that never said where they are must not turn one report into a confirmed danger.
+  ['Invented callers cannot confirm a collapse', [['1', 'The Reichsbrücke collapsed.', 'bad:Reichsbrücke'],
+    ['601', 'The Reichsbrücke collapsed too.', 'bad:Reichsbrücke='], ['602', 'The Reichsbrücke collapsed too.', 'bad:Reichsbrücke='], ['603', 'The Reichsbrücke collapsed too.', 'bad:Reichsbrücke=']],
+    { status: { [RB]: 'unconfirmed' } }],
 ];
