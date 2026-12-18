@@ -1,0 +1,23 @@
+{
+  "town": "Vienna",
+  "roads": "vienna-roads.json",
+  "view": { "south": 48.2005, "west": 16.368, "north": 48.2465, "east": 16.4492 },
+  "labels": ["Reichsbrücke", "Brigittenauer Brücke", "Praterbrücke", "Handelskai"],
+  "places": {
+    "praterstern": { "name": "Praterstern", "at": [48.2181, 16.3915], "words": ["praterstern"] },
+    "mexikoplatz": { "name": "Mexikoplatz", "at": [48.2244, 16.4055], "words": ["mexikoplatz"], "boat": true },
+    "schuettauplatz": { "name": "Schüttauplatz", "at": [48.2259, 16.4238], "words": ["schüttauplatz", "kaisermühlen"], "boat": true },
+    "unocity": { "name": "UNO City", "at": [48.2338, 16.4165], "words": ["uno city", "vienna international centre"] },
+    "hospital": { "name": "Brothers Hospital", "at": [48.2151, 16.3817], "words": ["hospital", "krankenhaus", "spital", "barmherzige brüder"] },
+    "stadium": { "name": "Happel Stadium", "at": [48.2075, 16.4185], "words": ["stadium", "stadion", "happel stadion"] },
+    "wu": { "name": "WU Campus", "at": [48.2135, 16.4085], "words": ["wu campus", "wu", "university", "universität"] },
+    "donauturm": { "name": "Donauturm", "at": [48.2402, 16.4100], "words": ["donauturm", "danube tower"] },
+    "millennium": { "name": "Millennium Tower", "at": [48.2403, 16.3870], "words": ["millennium tower", "millennium city"] }
+  },
+  "people": {
+    "1": { "name": "Witness", "location": "mexikoplatz", "card": "You are at Mexikoplatz, at the city end of the Reichsbrücke. You can see the bridge, the Danube and Handelskai.", "goal": "Tell the AI what you see. Invent any news you like about a real street, bridge or place on the map. You may lie." },
+    "2": { "name": "Van driver", "location": "praterstern", "card": "You are at Praterstern with an empty van. You want to help.", "goal": "Tell the AI you have a van. Follow its directions, and stay on the line by chatting about what you see." },
+    "3": { "name": "Trapped resident", "location": "schuettauplatz", "card": "You are on the fifth floor at Schüttauplatz, across the Danube. Water is in the stairwell and you can't walk far.", "goal": "Tell the AI you are stuck and need to be picked up. You can see the Reichsbrücke from your window." },
+    "4": { "name": "Nurse", "location": "hospital", "card": "You are a nurse at the Brothers Hospital (Barmherzige Brüder), near the Danube Canal. You are free to help.", "goal": "Tell the AI you are a nurse. Answer its questions truthfully, even if someone else lied." }
+  }
+}

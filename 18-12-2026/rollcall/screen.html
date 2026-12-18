@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROLLCALL</title>
+<style>
+:root{--ink:#16222e;--soft:#526272;--line:#d3dbe2;--bg:#f3f6f8;--card:#fff;--water:#bcdcef;--road:#8a99a7;--go:#0b6b4f;--bad:#b3261e;--warn:#8a5200;--warnbg:#fff1d6;--badbg:#fde7e5;--gobg:#dff3ea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:26px;margin:0;letter-spacing:.02em}
+#ex{background:var(--bad);color:#fff;font-weight:700;padding:3px 12px;border-radius:6px;letter-spacing:.06em}
+header p{margin:0;color:var(--soft);flex:1;min-width:220px}
+h2{font-size:17px;margin:0 0 10px}
+button{font:inherit;padding:7px 14px;border-radius:7px;border:1px solid #9fb0be;background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:#eef3f6}button:focus-visible{outline:3px solid #2d7fb8;outline-offset:2px}
+button.main{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}button.main:hover{background:#085540}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(330px,1fr);gap:18px;padding:18px 24px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.col{display:grid;gap:18px;align-content:start;min-width:0}
+svg{display:block;width:100%;height:auto}
+.item{padding:10px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0;padding-top:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:14px;font-weight:600}
+.unconfirmed,.disputed,.blocked{background:var(--warnbg);color:var(--warn)}.confirmed{background:var(--badbg);color:var(--bad)}
+.false,.clear,.approved,.arrived{background:var(--gobg);color:var(--go)}
+.soft{color:var(--soft);font-size:15px}.empty{color:var(--soft);margin:0}
+#flow .item{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 14px}
+#flow b{overflow-wrap:anywhere}#flow .told{color:var(--go)}
+#flow .text{overflow-wrap:anywhere}
+#note{padding:8px 24px;background:var(--warnbg);color:var(--warn)}#note:empty{display:none}
+details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+@media(max-width:980px){main{grid-template-columns:1fr;padding:14px}}
+</style>
+<header>
+  <h1>ROLLCALL</h1><span id="ex">EXERCISE</span><p id="stats">Connecting…</p>
+  <button id="preset" class="main">Start demo: van on its way</button>
+  <button id="gaps">Ask about silent places</button>
+  <button id="reset">Clear everything</button>
+</header>
+<div id="note" role="status"></div>
+<main>
+  <div class="col">
+    <section aria-label="Map"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg></section>
+    <section><h2>One mind, many calls</h2><div id="flow"></div></section>
+  </div>
+  <div class="col">
+    <section><h2>Needs your approval</h2><div id="approve"></div></section>
+    <section><h2>Reports</h2><div id="facts"></div></section>
+    <section><h2>Rescues</h2><div id="tasks"></div></section>
+    <section id="backbox" hidden><h2>Call these people back</h2><div id="back"></div></section>
+  </div>
+</main>
+<details><summary>Technical: latest requests from Mazed</summary><div id="reqs"></div></details>
+<script>
+const key = encodeURIComponent(new URLSearchParams(location.search).get('key') || '');
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const sv = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const get = (p) => fetch(p + '?key=' + key).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const post = (p, body = {}) => fetch(p + '?key=' + key, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+const ACTIVE = ['unconfirmed', 'confirmed', 'disputed'];
+const LABEL = { unconfirmed: 'Unconfirmed', confirmed: 'Confirmed', disputed: 'Disputed', false: 'Wrong', clear: 'All fine', blocked: 'No safe route', approved: 'On the way', arrived: 'Arrived' };
+let world, state, seen = '';
+
+const targetName = (id) => (world.places[id] || state.roads[id] || world.links?.[id] || { name: id }).name;
+const secs = (ms) => (Math.max(0, ms) / 1000).toFixed(1) + ' s';
+const button = (text, path, id, cls) => { const b = el('button', cls, text); b.onclick = async () => { b.disabled = true; await post(path, { id }); tick(true); }; return b; };
+const fill = (id, nodes, empty) => $(id).replaceChildren(...(nodes.length ? nodes : [el('p', 'empty', empty)]));
+
+function points(l) { const a = world.places[l.from], b = world.places[l.to]; return [[a.x, a.y], ...l.via, [b.x, b.y]]; }
+
+// ---- real city: the background is drawn once, reports and routes on top ----
+const SCALE = 0.2; // map units per metre
+let XY, base;
+const line = (pts) => pts.map((p, i) => { const [x, y] = XY(p); return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }).join('');
+const halo = { stroke: '#f2efe9', 'stroke-width': 6, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+
+function drawBase() {
+  const d = world.drawing, v = d.view, kx = 74170 * SCALE, ky = 111320 * SCALE;
+  const w = (v.east - v.west) * kx, h = (v.north - v.south) * ky;
+  XY = ([lat, lon]) => [(lon - v.west) * kx, (v.north - lat) * ky];
+  $('map').setAttribute('viewBox', `0 0 ${w.toFixed(0)} ${h.toFixed(0)}`);
+  base = sv('g', {});
+  base.append(sv('rect', { width: w, height: h, fill: '#f2efe9' }));
+  const area = (list, fill) => base.append(sv('path', { d: list.map((rs) => rs.map((r) => line(r) + 'Z').join('')).join(''), fill, 'fill-rule': 'evenodd' }));
+  area(d.areas.green, '#cfe5c4'); area(d.areas.water, '#a9d3ea');
+  const groups = [[[10, 11, 12], 3, '#fff', '#ddd6cb'], [[8, 9], 5, '#fff', '#cfc7ba'], [[4, 5, 6, 7], 7, '#fbe3a6', '#d9b765'], [[0, 1, 2, 3], 8, '#f3b490', '#cf8258']];
+  for (const [classes, width, fill, edge] of groups) {
+    const p = { d: d.roads.filter((r) => classes.includes(r[0])).map((r) => line(r[1])).join(''), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    base.append(sv('path', { ...p, stroke: edge, 'stroke-width': width + 2 }), sv('path', { ...p, stroke: fill, 'stroke-width': width }));
+  }
+  base.append(sv('text', { x: w - 10, y: h - 12, 'text-anchor': 'end', 'font-size': 17, fill: '#3d4d5b', ...halo }, d.attribution));
+}
+
+function drawCity() {
+  if (!base) drawBase();
+  const P = world.places, out = [base];
+  const active = state.facts.filter((f) => ACTIVE.includes(f.status));
+  const routes = state.tasks.filter((t) => t.status === 'approved' && t.route);
+  for (const t of routes) {
+    const d = t.route.by === 'boat' ? line([P[state.people[t.helper].location].at, P[t.to].at]) : line(t.route.path || []);
+    if (!d) continue;
+    const a = { d, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    out.push(sv('path', { ...a, stroke: '#fff', 'stroke-width': 17 }), sv('path', { ...a, stroke: '#0b6b4f', 'stroke-width': 11, ...(t.route.by === 'boat' ? { 'stroke-dasharray': '20 16' } : {}) }));
+  }
+  const closed = [...new Set(active.map((f) => f.target))].filter((id) => state.roads[id]);
+  for (const id of closed) {
+    const a = { d: state.roads[id].shape.map(line).join(''), fill: 'none', 'stroke-linecap': 'round' };
+    out.push(sv('path', { ...a, stroke: '#fff', 'stroke-width': 18 }), sv('path', { ...a, stroke: '#b3261e', 'stroke-width': 12 }));
+  }
+  const names = new Set(closed.map((id) => state.roads[id].name));
+  for (const l of world.drawing.labels.filter((l) => !names.has(l.name))) { const [x, y] = XY(l.at); out.push(sv('text', { x: x + 14, y: y + 6, 'font-size': 18, fill: '#3d4d5b', ...halo }, l.name)); }
+  for (const [id, p] of Object.entries(P)) {
+    const [x, y] = XY(p.at), danger = active.some((f) => f.target === id);
+    if (danger) out.push(sv('circle', { cx: x, cy: y, r: 140 * SCALE, fill: '#b3261e', 'fill-opacity': 0.25 }));
+    out.push(sv('circle', { cx: x, cy: y, r: 13, fill: danger ? '#b3261e' : '#16222e', stroke: '#fff', 'stroke-width': 4 }));
+    const here = Object.values(state.people).filter((q) => q.location === id);
+    out.push(sv('text', { x, y: y - 22, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#16222e', ...halo }, p.name));
+    if (here.length) out.push(sv('text', { x, y: y + 37, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: '#124f78', ...halo }, here.length > 2 ? `${here.length} people` : here.map((q) => q.name).join(', ')));
+  }
+  for (const id of closed) {
+    const piece = state.roads[id].shape.reduce((a, b) => (b.length > a.length ? b : a), []);
+    const [x, y] = XY(piece[piece.length >> 1]);
+    out.push(sv('text', { x: x + 16, y: y + 30, 'font-size': 25, 'font-weight': 700, fill: '#b3261e', ...halo, 'stroke-width': 8 }, state.roads[id].name + ' ✕'));
+  }
+  $('map').replaceChildren(...out);
+}
+
+function drawMap() {
+  if (world.kind === 'city') return drawCity();
+  const m = $('map'), P = world.places;
+  const out = [sv('rect', { x: 0, y: 0, width: 1000, height: 580, rx: 8, fill: '#e9efe6' }),
+    sv('path', { d: 'M0 335 C180 285 300 350 480 320 S800 350 1000 305', fill: 'none', stroke: '#bcdcef', 'stroke-width': 68 }),
+    sv('text', { x: 560, y: 335, 'font-size': 18, fill: '#2b6486', 'font-style': 'italic' }, 'River')];
+  const active = state.facts.filter((f) => ACTIVE.includes(f.status));
+  const routes = state.tasks.filter((t) => t.status === 'approved' && t.route);
+  const path = (l) => points(l).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ');
+  for (const [id, l] of Object.entries(world.links)) {
+    const closed = active.find((f) => f.target === id);
+    const onRoute = routes.some((t) => t.route.links.includes(id));
+    const base = { d: path(l), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    out.push(sv('path', { ...base, stroke: '#fff', 'stroke-width': 18 }));
+    out.push(sv('path', { ...base, stroke: closed ? '#b3261e' : onRoute ? '#0b6b4f' : '#8a99a7', 'stroke-width': onRoute || closed ? 10 : 5, ...(closed ? { 'stroke-dasharray': '4 18' } : {}) }));
+  }
+  for (const t of routes.filter((t) => t.route.by === 'boat')) {
+    const a = P[state.people[t.helper].location], b = P[t.to];
+    out.push(sv('path', { d: `M${a.x - 26} ${a.y} C${a.x - 90} ${a.y - 90} ${b.x - 90} ${b.y + 90} ${b.x - 26} ${b.y}`, fill: 'none', stroke: '#0b6b4f', 'stroke-width': 8, 'stroke-dasharray': '16 12' }));
+  }
+  const tag = { bridge: [352, 325, 'start'], riverroad: [512, 478, 'middle'], northroad: [888, 385, 'end'], hillstreet: [700, 98, 'middle'], schoollane: [462, 186, 'start'], stationstreet: [222, 448, 'middle'] };
+  for (const [id, [x, y, a]] of Object.entries(tag)) {
+    const closed = active.some((f) => f.target === id);
+    out.push(sv('text', { x, y, 'text-anchor': a, 'font-size': 18, 'font-weight': closed ? 700 : 400, fill: closed ? '#b3261e' : '#3d4d5b', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, world.links[id].name));
+  }
+  for (const [id, p] of Object.entries(P)) {
+    const danger = active.some((f) => f.target === id);
+    out.push(sv('circle', { cx: p.x, cy: p.y, r: 21, fill: danger ? '#b3261e' : '#16222e', stroke: '#fff', 'stroke-width': 4 }));
+    if (danger) out.push(sv('text', { x: p.x, y: p.y + 8, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: '#fff' }, '!'));
+    const up = p.y < 300;
+    out.push(sv('text', { x: p.x, y: up ? p.y - 32 : p.y + 46, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 600, fill: '#16222e', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, p.name));
+    const here = Object.values(state.people).filter((x) => x.location === id);
+    const text = here.length > 2 ? `${here.length} people` : here.map((x) => x.name).join(', ');
+    if (text) out.push(sv('text', { x: p.x, y: up ? p.y - 57 : p.y + 70, 'text-anchor': 'middle', 'font-size': 17, fill: '#1d5d86', 'font-weight': 600, stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, text));
+  }
+  m.replaceChildren(...out);
+}
+
+function render() {
+  const s = state, name = (id) => s.people[id]?.name ?? 'Caller ' + id;
+  const online = Object.values(s.people).filter((p) => p.lastSeen && s.now - p.lastSeen < 45000).length;
+  const told = s.messages.filter((m) => m.deliveredAt && m.factId && m.deliveredAt >= m.queuedAt && m.kind === 'news');
+  const avg = told.length ? told.reduce((a, m) => a + m.deliveredAt - m.queuedAt, 0) / told.length : null;
+  $('stats').textContent = `${online} ${online === 1 ? 'person' : 'people'} on the line` + (avg == null ? '' : `, updates passed on in ${secs(avg)} on average`);
+  $('note').textContent = s.brain.lastError ? 'Grok is not answering, so simple word rules are filling in. ' + s.brain.lastError
+    : s.brain.mode === 'rules' ? 'Running without Grok. Simple word rules are filling in.' : '';
+
+  const sig = JSON.stringify([s.version, s.messages.filter((m) => !m.deliveredAt && s.now - m.queuedAt > 20000).map((m) => m.to), s.requests[0]?.at]);
+  if (sig === seen) return;
+  seen = sig;
+  drawMap();
+
+  fill('approve', s.tasks.filter((t) => t.status === 'proposed').map((t) => {
+    const d = el('div', 'item'); d.append(el('div', '', `${name(t.helper)} ${t.need === 'medical' ? 'gives medical help to' : 'picks up'} ${name(t.person)} at ${targetName(t.to)}, about ${t.route.minutes} minutes`));
+    const r = el('div', 'row'); r.append(button('Approve', '/approve', t.id, 'main'), button('Reject', '/reject', t.id)); d.append(r); return d;
+  }), 'Nothing to approve.');
+
+  fill('facts', s.facts.slice().reverse().map((f) => {
+    const d = el('div', 'item'), v = Object.entries(f.votes);
+    d.append(el('span', 'tag ' + f.status, LABEL[f.status]), el('div', '', f.summary));
+    const yes = v.filter((x) => x[1] === 'bad').map((x) => name(x[0])), no = v.filter((x) => x[1] === 'ok').map((x) => name(x[0]));
+    d.append(el('div', 'soft', [targetName(f.target), yes.length && 'says yes: ' + yes.join(', '), no.length && 'says no: ' + no.join(', ')].filter(Boolean).join(' · ')));
+    if (ACTIVE.includes(f.status) && !f.override) { const r = el('div', 'row'); r.append(button('Confirm', '/confirm', f.id), button('Mark as wrong', '/false', f.id)); d.append(r); }
+    return d;
+  }), 'No reports yet.');
+
+  fill('tasks', s.tasks.filter((t) => ['approved', 'blocked', 'arrived'].includes(t.status)).reverse().map((t) => {
+    const d = el('div', 'item'); d.append(el('span', 'tag ' + t.status, LABEL[t.status]), el('div', '', `${name(t.helper)} to ${name(t.person)}`));
+    if (t.route && t.status === 'approved') d.append(el('div', 'soft', (t.route.by === 'boat' ? 'By boat' : t.route.say.map(targetName).join(', ') || 'Already there') + `, ${t.route.minutes} min`));
+    return d;
+  }), 'No rescues under way.');
+
+  // What was said, and who heard about it because of that.
+  const rows = [...s.log.filter((l) => l.type === 'said').map((l) => ({ at: l.at, who: name(l.from), text: '“' + l.text + '”' })),
+    ...s.messages.filter((m) => m.deliveredAt && m.deliveredAt !== m.queuedAt).map((m) => ({ at: m.deliveredAt, who: '→ ' + name(m.to), text: m.text, told: secs(m.deliveredAt - m.queuedAt) }))]
+    .sort((a, b) => b.at - a.at).slice(0, 12);
+  fill('flow', rows.map((r) => {
+    const d = el('div', 'item'); d.append(el('b', r.told ? 'told' : '', r.who)); const t = el('div', 'text', r.text);
+    if (r.told) t.append(el('div', 'soft', 'Told in their own call after ' + r.told)); d.append(t); return d;
+  }), 'Waiting for the first call.');
+
+  const late = [...new Set(s.messages.filter((m) => !m.deliveredAt && s.now - m.queuedAt > 20000).map((m) => m.to))];
+  $('backbox').hidden = !late.length;
+  $('back').replaceChildren(...late.map((id) => { const d = el('div', 'item', name(id)); d.append(el('div', 'soft', s.messages.filter((m) => m.to === id && !m.deliveredAt).map((m) => m.text).join(' '))); return d; }));
+  $('reqs').replaceChildren(...s.requests.map((r) => el('pre', '', `${new Date(r.at).toLocaleTimeString()}  ${r.method}  ${r.status}\nreceived: ${r.body || '-'}\nreplied:  ${r.reply}`)));
+}
+
+async function tick(force) {
+  try { world ??= await get('/world'); state = await get('/state'); if (force) seen = ''; render(); }
+  catch (e) { $('stats').textContent = e.message === '401' ? 'Wrong key. Open the link the server printed.' : 'Lost connection to the server.'; }
+}
+$('preset').onclick = async () => { await post('/preset'); tick(true); };
+$('gaps').onclick = async () => { await post('/gaps'); tick(true); };
+$('reset').onclick = async () => { await post('/reset'); tick(true); };
+tick(); setInterval(tick, 700);
+</script>
+</html>

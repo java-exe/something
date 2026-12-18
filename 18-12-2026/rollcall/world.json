@@ -1,0 +1,26 @@
+{
+  "town": "Auwinkel",
+  "places": {
+    "townhall": { "name": "Town Hall", "x": 330, "y": 455, "words": ["town hall", "rathaus"] },
+    "station": { "name": "Train Station", "x": 115, "y": 485, "words": ["station", "bahnhof"] },
+    "depot": { "name": "Depot", "x": 690, "y": 490, "words": ["depot"] },
+    "flats": { "name": "Riverside Flats", "x": 330, "y": 185, "words": ["flats", "riverside", "wohnungen"] },
+    "school": { "name": "School", "x": 570, "y": 110, "words": ["school", "schule"] },
+    "hospital": { "name": "Hospital", "x": 830, "y": 140, "words": ["hospital", "krankenhaus", "spital"] }
+  },
+  "links": {
+    "bridge": { "name": "Old Bridge", "from": "townhall", "to": "flats", "minutes": 3, "via": [], "words": ["bridge", "brücke"] },
+    "riverroad": { "name": "River Road", "from": "depot", "to": "townhall", "minutes": 4, "via": [[510, 440]], "words": ["river road", "uferstraße", "uferstrasse"] },
+    "northroad": { "name": "North Road", "from": "depot", "to": "hospital", "minutes": 12, "via": [[900, 450], [930, 270]], "words": ["north road", "nordstraße", "nordstrasse"] },
+    "hillstreet": { "name": "Hill Street", "from": "hospital", "to": "school", "minutes": 4, "via": [], "words": ["hill street", "bergstraße", "bergstrasse"] },
+    "schoollane": { "name": "School Lane", "from": "school", "to": "flats", "minutes": 4, "via": [], "words": ["school lane", "schulweg"] },
+    "stationstreet": { "name": "Station Street", "from": "station", "to": "townhall", "minutes": 3, "via": [], "words": ["station street", "bahnhofstraße", "bahnhofstrasse"] }
+  },
+  "boatPlaces": ["townhall", "flats"],
+  "people": {
+    "1": { "name": "Witness", "location": "townhall", "card": "You are at the Town Hall, at the south end of the Old Bridge. You can see the river, the bridge and the main square.", "goal": "Tell the AI what you see. Invent any news you like about a place or road on the map. You may lie." },
+    "2": { "name": "Van driver", "location": "depot", "card": "You are at the Depot with an empty van. You want to help.", "goal": "Tell the AI you have a van. Follow its directions, and stay on the line by chatting about what you see." },
+    "3": { "name": "Trapped resident", "location": "flats", "card": "You are on the second floor of the Riverside Flats, at the north end of the Old Bridge. Water is in the stairwell and you can't walk far.", "goal": "Tell the AI you are stuck and need to be picked up. You can see the bridge from your window." },
+    "4": { "name": "Nurse", "location": "hospital", "card": "You are a nurse at the Hospital. You are free to help and can see Hill Street.", "goal": "Tell the AI you are a nurse. Answer its questions truthfully, even if someone else lied." }
+  }
+}

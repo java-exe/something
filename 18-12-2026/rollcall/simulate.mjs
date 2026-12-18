@@ -1,0 +1,94 @@
+// Runs 90 test disasters: 40 in Vienna and 50 in the backup town.
+//   node simulate.mjs           decisions only (perfect understanding) and the word-rule fallback
+//   node simulate.mjs --grok    also with real Grok, using the key in .env
+import { existsSync } from 'node:fs';
+import { createEngine } from './engine.mjs';
+import { applyChanges, useRules, askGrok, interpret } from './brain.mjs';
+import { loadMap } from './maps.mjs';
+import { scenarios } from './scenarios.mjs';
+import { viennaScenarios } from './scenarios-vienna.mjs';
+
+const file = (n) => new URL(`./${n}`, import.meta.url);
+if (existsSync(file('.env'))) process.loadEnvFile(file('.env'));
+const SETS = [['Vienna', loadMap('vienna'), viennaScenarios], ['Backup town', loadMap('town'), scenarios]];
+const idOf = (world, name) => { const n = name.replaceAll('_', ' '); if (world.places[n] || world.links[n]) return n; const id = Object.keys(world.links).find((k) => world.links[k].name === n); if (!id) throw new Error(`Test uses unknown street ${n}`); return id; };
+
+function fromMeaning(world, state, meaning) {
+  const out = { person: { location: null, status: null, needs: [], offers: [], unavailable: false }, reports: [], notify: [] };
+  for (const part of meaning.split(' ').filter(Boolean)) {
+    const [kind, raw] = part.split(':');
+    if (kind === 'gone') out.person.unavailable = true;
+    else if (kind === 'at') out.person.location = raw;
+    else if (kind === 'need') out.person.needs.push(raw);
+    else if (kind === 'offer') out.person.offers.push(raw);
+    else {
+      const target = idOf(world, raw.replace(/[=?]$/, ''));
+      const about = raw.endsWith('=') ? state.facts.filter((f) => f.target === target).at(-1)?.id ?? null : null;
+      out.reports.push({ target, state: kind, summary: `Problem at ${target}`, about, sure: !raw.endsWith('?') });
+    }
+  }
+  return out;
+}
+
+function check(engine, start, want) {
+  const s = engine.state, world = engine.world, wrong = [];
+  const id = (name) => idOf(world, name);
+  const got = (id, kinds) => s.messages.some((m) => m.to === id && m.id > start && kinds.includes(m.kind));
+  for (const id of want.told ?? []) if (!got(id, ['news', 'task'])) wrong.push(`${id} was not told`);
+  for (const id of want.quiet ?? []) if (got(id, ['news', 'task'])) wrong.push(`${id} was told for no reason`);
+  for (const id of want.asked ?? []) if (!got(id, ['question'])) wrong.push(`${id} was not asked`);
+  for (const [t, st] of Object.entries(want.status ?? {})) {
+    const f = s.facts.filter((x) => x.target === id(t)).at(-1);
+    if (f?.status !== st) wrong.push(`${t} is ${f?.status ?? 'unknown'}, not ${st}`);
+  }
+  const open = s.tasks.filter((t) => ['proposed', 'approved'].includes(t.status));
+  const van = s.tasks.filter((t) => t.helper === '2').at(-1);
+  for (const l of want.via ?? []) if (!van?.route?.links.includes(id(l))) wrong.push(`van does not use ${l}`);
+  for (const l of want.avoid ?? []) if (van?.route?.links.includes(id(l))) wrong.push(`van still uses ${l}`);
+  for (const p of want.notAsked ?? []) if (got(p, ['question'])) wrong.push(`${p} was asked although too far away`);
+  if (want.blocked && van?.status !== 'blocked') wrong.push('van should have no safe route');
+  for (const r of want.rescue ?? []) if (!open.some((t) => `${t.helper}>${t.person}` === r)) wrong.push(`rescue ${r} is missing`);
+  if (want.noRescue && open.length) wrong.push('rescue proposed without a helper');
+  if (want.noReport && s.facts.length) wrong.push('treated as a report');
+  for (const [id, p] of Object.entries(want.place ?? {})) if (s.people[id]?.location !== p) wrong.push(`${id} is not at ${p}`);
+  return wrong;
+}
+
+async function run(label, world, scenarios, understand) {
+  let pass = 0, calls = 0, total = 0, slowest = 0;
+  const failures = [];
+  for (const [name, steps, want, fresh] of scenarios) {
+    const engine = createEngine(world), s = engine.state;
+    for (const id of Object.keys(world.people)) engine.join(id);
+    if (!fresh) engine.presetRescue();
+    const start = s.messages.at(-1)?.id ?? 0;
+    try {
+      for (const [who, text, meaning] of steps) {
+        if (who === 'approve') engine.decide(s.tasks.find((t) => t.status === 'proposed')?.id, true);
+        else if (who === 'approve-none') continue;
+        else if (who === 'confirm' || who === 'false') engine.override(s.facts.filter((f) => f.target === idOf(world, text)).at(-1)?.id, who === 'confirm' ? 'confirmed' : 'false');
+        else {
+          engine.join(who);
+          const t0 = performance.now();
+          const changes = await interpret(s, who, text, () => understand(s, who, text, meaning));
+          const ms = performance.now() - t0;
+          calls++; total += ms; slowest = Math.max(slowest, ms);
+          applyChanges(engine, who, changes);
+        }
+      }
+      const wrong = check(engine, start, want);
+      if (wrong.length) failures.push(`  - ${name}: ${wrong.join('; ')}`); else pass++;
+    } catch (e) { failures.push(`  - ${name}: ${e.message}`); }
+  }
+  console.log(`\n${label}: ${pass} of ${scenarios.length} correct${calls && total / calls > 50 ? `, average ${(total / calls / 1000).toFixed(1)} s, slowest ${(slowest / 1000).toFixed(1)} s` : ''}`);
+  if (failures.length) console.log(failures.join('\n'));
+}
+
+const useGrok = process.argv.includes('--grok');
+if (useGrok && !process.env.XAI_API_KEY) { console.log('No XAI_API_KEY in .env, so Grok cannot be tested.'); process.exit(1); }
+const config = { key: process.env.XAI_API_KEY, url: process.env.GROK_URL || 'https://api.grok.com/v1/responses', model: process.env.GROK_MODEL || 'grok-4.3', effort: process.env.GROK_EFFORT || 'none', timeoutMs: 20000 };
+for (const [name, world, list] of SETS) {
+  await run(`${name}: decisions, with perfect understanding`, world, list, async (s, who, text, meaning) => fromMeaning(world, s, meaning));
+  await run(`${name}: word-rule fallback, no AI`, world, list, async (s, who, text) => useRules(world, s, who, text));
+  if (useGrok) await run(`${name}: Grok (${config.model})`, world, list, (s, who, text) => askGrok(world, s, who, text, config));
+}
