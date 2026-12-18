@@ -32,6 +32,7 @@ SERVER = os.environ.get("ROLLCALL_URL", f"http://127.0.0.1:{os.environ.get('PORT
 CALL_KEY = json.loads((ROOT / "keys.json").read_text("utf-8"))["call"]
 POLL_SECONDS = float(os.environ.get("ROLLCALL_POLL_SECONDS", "1.2"))
 VOICE = os.environ.get("PERCEPT_VOICE", "sophie")
+NEWS_ROLE = os.environ.get("ROLLCALL_NEWS_ROLE", "user")  # how news enters the call: "user" or "system"
 BACKUP_SECONDS = float(os.environ.get("ROLLCALL_BACKUP_SECONDS", "10"))
 AGENT_NAME = os.environ.get("LIVEKIT_AGENT_NAME", "rollcall")
 
@@ -84,8 +85,15 @@ HOW YOU WORK
 - After EVERY caller turn that contains any information, call tell_rollcall: a place and what is happening
   there, where the caller is, someone stuck or hurt, help they can offer, that they can no longer help, or a
   yes/no answer to "Did you mean ...?". Fill in only what they actually said. Do not call it for small talk.
-  Spell street and place names as the caller said them; if unsure which place they meant, set sure to false.
+  For place and my_location, use the official name from PLACE NAMES below whenever the caller clearly means
+  one of them, even if the speech sounded different ("Rijks bridge" or "Reichs bridge" = Reichsbrücke,
+  "Mexico Platz" = Mexikoplatz, "the W U" = WU Campus). Then set sure to true. Set sure to false only if two
+  different places could be meant. If the place is not in the list, give the name as the caller said it.
 - If tell_rollcall returns ROLLCALL NEWS, tell the caller that news right away.
+
+PLACE NAMES: {places}
+- Messages marked [Message from the ROLLCALL coordination system] come from the system, not the caller.
+  Say that news to the caller at once, as your own words, without commenting on it. Never say your thoughts aloud.
 - When you receive a message that starts with "ROLLCALL NEWS", tell the caller that news straight away,
   short and clear, even if it means interrupting yourself. Keep the words "unconfirmed", "confirmed" and
   "correction". Never make a report sound more certain than it is. Use the street and bridge names exactly.
@@ -211,13 +219,21 @@ async def entrypoint(ctx: JobContext):
     link = Link(caller, http)
     session = AgentSession(llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=keyterms()))
     speaking = asyncio.Lock()
-    rollcall = Rollcall(link, INSTRUCTIONS.format(role=role_of(caller), story=STORY))
+    rollcall = Rollcall(link, INSTRUCTIONS.format(role=role_of(caller), story=STORY, places=", ".join(keyterms())))
 
     async def tell(text):
         # Push news into the live call. Percept-1 says it in its own words, at once.
         async with speaking:
             try:
-                handle = session.generate_reply(instructions=f"ROLLCALL NEWS for this caller. Tell them now: {text}")
+                note = (f"ROLLCALL NEWS for this caller, from the other calls. Tell the caller this right now, in one or two "
+                        f"short sentences, keeping the words unconfirmed, confirmed or correction and the exact street names: {text}")
+                # Put the news into the conversation itself: Percept-1 reads its history more reliably
+                # than instructions sent with a reply request.
+                ctx = rollcall.chat_ctx.copy()
+                ctx.add_message(role=NEWS_ROLE, content=f"[Message from the ROLLCALL coordination system, not from the caller] {note}")
+                await rollcall.update_chat_ctx(ctx)
+                log.info("Telling caller %s: %s", caller, text)
+                handle = session.generate_reply(instructions=note)
                 await asyncio.wait_for(asyncio.ensure_future(handle.wait_for_playout()), timeout=60)
             except Exception as e:
                 log.warning("Could not tell news: %s", e)
