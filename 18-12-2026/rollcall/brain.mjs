@@ -99,7 +99,7 @@ export async function askGrok(world, state, from, text, { key, url, model, effor
 
 // ---- fallback: word rules, English and German ----
 const has = (t, words) => words.some((w) => t.includes(w));
-const BAD = ['collapse', 'gone', 'destroyed', 'broken', 'blocked', 'closed', 'flooded', 'under water', 'fire', 'burning', 'gas leak', 'gas smell', 'fallen', 'landslide', 'washed away', 'dangerous', 'impassable', 'power is out', 'no power',
+const BAD = ['collapse', 'gone', 'destroyed', 'broken', 'blocked', 'closed', 'flooded', 'under water', 'fire', 'flames', 'burning', 'gas leak', 'gas smell', 'fallen', 'come down', 'lying across', 'nobody gets through', 'landslide', 'washed away', 'dangerous', 'impassable', 'power is out', 'no power',
   'eingestürzt', 'kaputt', 'gesperrt', 'überflutet', 'überschwemmt', 'brennt', 'feuer', 'unter wasser', 'gefährlich', 'blockiert', 'weggespült', 'ist weg'];
 const OK = ['is fine', 'looks fine', 'is open', 'is open again', 'still open', 'still standing', 'is still standing', 'is safe', 'is clear', 'looks normal', 'is intact', 'is ok', 'is dry', 'is passable', "hasn't collapsed", 'has not collapsed', 'ist offen', 'ist wieder offen', 'steht noch', 'ist frei', 'ist sicher', 'ist in ordnung', 'sieht normal aus'];
 const NEGATED_BAD = /\b(not|isn't|never|wasn't|nicht|kein|keine)\b[\w\säöüß]{0,14}(collapse|gone|destroyed|broken|blocked|closed|flooded|fire|burning|dangerous|eingestürzt|kaputt|gesperrt|überflutet|brennt|blockiert)/;
