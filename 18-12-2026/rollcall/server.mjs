@@ -206,7 +206,7 @@ const actions = {
   '/preset': () => { engine = createEngine(world); thinking = new Map(); turns = new Map(); epoch++; engine.presetRescue(); return true; },
 };
 const ACTION_LABEL = { '/approve': 'Approved on the screen', '/reject': 'Rejected on the screen', '/confirm': 'Marked as confirmed on the screen',
-  '/false': 'Marked as wrong on the screen', '/gaps': 'Asked about silent places', '/preset': 'Demo start: the van is already on its way' };
+  '/false': 'Marked as wrong on the screen', '/gaps': 'Asked about silent places', '/preset': 'New exercise: the van is already on its way' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

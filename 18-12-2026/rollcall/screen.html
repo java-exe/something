@@ -25,6 +25,10 @@ svg{display:block;width:100%;height:auto}
 .unconfirmed,.disputed,.blocked{background:var(--warnbg);color:var(--warn)}.confirmed{background:var(--badbg);color:var(--bad)}
 .false,.clear,.approved,.arrived{background:var(--gobg);color:var(--go)}
 .soft{color:var(--soft);font-size:15px}.empty{color:var(--soft);margin:0}
+.mapwrap{position:relative}#pulse{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#pulse .wire{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:wire 1s ease-out forwards,fade .8s 4.5s forwards}
+#pulse .ring{fill:none;animation:ring 1.3s ease-out .9s 2 both}#pulse text{animation:fade .8s 4.5s forwards}
+@keyframes wire{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:0}}@keyframes ring{from{r:12px;opacity:1}to{r:80px;opacity:0}}
 #note{padding:8px 24px;background:var(--warnbg);color:var(--warn)}#note:empty{display:none}
 details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:980px){main{grid-template-columns:1fr;padding:14px}}
@@ -58,14 +62,14 @@ details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-w
 <header>
   <h1>ROLLCALL</h1><span id="ex">EXERCISE</span><a id="proof" hidden target="_blank" rel="noopener noreferrer"></a><p id="stats">Connecting…</p>
   <button id="showJoin">Join codes</button>
-  <button id="preset" class="main">Start demo: van on its way</button>
+  <button id="preset" class="main" title="Starts a fresh exercise: a van is already on its way to a trapped resident">New exercise</button>
   <button id="gaps">Ask about silent places</button>
   <button id="reset">Clear everything</button>
 </header>
 <div id="note" role="status"></div>
 <main>
   <div class="col">
-    <section aria-label="Map"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg></section>
+    <section aria-label="Map"><div class="mapwrap"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg><svg id="pulse" viewBox="0 0 1000 580" aria-hidden="true"></svg></div></section>
     <section><h2>Replay: who said what, what the AI understood, who was told and why</h2><div id="replay"></div></section>
   </div>
   <div class="col">
@@ -192,14 +196,54 @@ function drawMap() {
   m.replaceChildren(...out);
 }
 
+// ---- "one mind": when the system tells or asks someone, draw the news travelling across the map ----
+const travelled = new Set();
+let travelPrimed = false;
+function spot(id) {
+  const p = world.places[state.people[id]?.location];
+  if (!p) return null;
+  return world.kind === 'city' ? (XY ? XY(p.at) : null) : [p.x, p.y];
+}
+function showTravel(s) {
+  const fresh = [];
+  for (const m of s.messages) {
+    const k = `${m.id}:${m.queuedAt}`;
+    if (travelled.has(k)) continue;
+    travelled.add(k);
+    if (!travelPrimed || !m.factId) continue;
+    const same = fresh.findIndex((x) => x.to === m.to); // one arc per person; news beats a question
+    if (same < 0) fresh.push(m); else if (fresh[same].kind === 'question' && m.kind !== 'question') fresh[same] = m;
+  }
+  travelPrimed = true;
+  if (!fresh.length || (world.kind === 'city' && !XY)) return;
+  const pulse = $('pulse'), vb = $('map').getAttribute('viewBox');
+  pulse.setAttribute('viewBox', vb);
+  const size = Number(vb.split(' ')[2]) / 1000;
+  fresh.slice(0, 8).forEach((m, i) => {
+    const f = s.facts.find((x) => x.id === m.factId), a = f && spot(f.by), b = spot(m.to);
+    if (!a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) < 5) return;
+    const ask = m.kind === 'question', colour = ask ? '#1d6fa8' : '#c4501a';
+    const mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.25, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.25;
+    const g = sv('g', {});
+    g.append(sv('path', { class: 'wire', d: `M${a[0]} ${a[1]} Q${mx} ${my} ${b[0]} ${b[1]}`, pathLength: 1, stroke: '#fff', 'stroke-width': 15 * size }),
+      sv('path', { class: 'wire', d: `M${a[0]} ${a[1]} Q${mx} ${my} ${b[0]} ${b[1]}`, pathLength: 1, stroke: colour, 'stroke-width': 8 * size }),
+      sv('circle', { class: 'ring', cx: b[0], cy: b[1], stroke: colour, 'stroke-width': 6 * size }),
+      sv('text', { x: b[0], y: b[1] + 62 * size, 'text-anchor': 'middle', 'font-size': 24 * size, 'font-weight': 700, fill: colour, ...halo },
+        (ask ? 'Asked ' : 'Told ') + (s.people[m.to]?.name ?? 'caller ' + m.to)));
+    pulse.append(g);
+    setTimeout(() => g.remove(), 5600);
+  });
+}
+
 function render() {
   const s = state, name = (id) => s.people[id]?.name ?? 'Caller ' + id;
   const online = Object.values(s.people).filter((p) => p.lastSeen && s.now - p.lastSeen < 45000).length;
   const told = s.messages.filter((m) => m.deliveredAt && m.factId && m.deliveredAt >= m.queuedAt && m.kind === 'news');
   const avg = told.length ? told.reduce((a, m) => a + m.deliveredAt - m.queuedAt, 0) / told.length : null;
-  $('stats').textContent = `${online} ${online === 1 ? 'person' : 'people'} on the line` + (avg == null ? '' : `, updates passed on in ${secs(avg)} on average`);
-  $('note').textContent = s.brain.lastError ? 'Grok is not answering, so simple word rules are filling in. ' + s.brain.lastError
-    : s.brain.mode === 'rules' ? 'Running without Grok. Simple word rules are filling in.' : '';
+  $('stats').textContent = `${online} ${online === 1 ? 'person' : 'people'} on the line` + (avg == null ? '' : `, updates passed on in ${secs(avg)} on average`)
+    + (s.brain.mode === 'rules' ? ' · voice calls understood by Mazed Percept-1' : ' · understanding: Grok');
+  $('note').textContent = s.brain.lastError ? 'Grok is not answering, so simple word rules are filling in. ' + s.brain.lastError : '';
+  showTravel(s);
 
   const sig = JSON.stringify([s.version, s.messages.filter((m) => !m.deliveredAt && s.now - m.queuedAt > 20000).map((m) => m.to), s.requests[0]?.at]);
   if (sig === seen) return;
@@ -340,7 +384,7 @@ $('baseInput').addEventListener('change', () => {
 async function proof() {
   try {
     const p = await get('/proof-score'), b = $('proof'), sc = p.score;
-    if (!sc) { b.hidden = true; return; }
+    if (!sc || sc.mode !== 'grok') { b.hidden = true; return; } // only show a score worth explaining
     b.hidden = false;
     b.className = sc.passed === sc.total ? '' : 'part';
     b.textContent = `Proof: ${sc.passed}/${sc.total} passed` + (sc.mode ? ` · ${sc.mode === 'grok' && sc.model ? sc.model : sc.mode}` : '');

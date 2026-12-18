@@ -20,7 +20,7 @@ Put your names here: **A =** ______________  **B =** ______________
 | 16:00 | Full run with B: 3 phones, the Reichsbrücke story from the script | News reached the driver by itself |
 | 15:00 | Install **Grok Build** (xAI's coding agent, `x.ai/cli`) and start it in this folder. It reads `AGENTS.md` | `grok` runs here |
 | 16:00–17:30 | Fix B's bug list **with Grok Build**, top to bottom. Save a screenshot of each fix it makes for the pitch. Restart only between runs | List cleared, screenshots saved |
-| 17:45 | Final restart: fresh tunnel, Join codes ready, **Start demo** pressed | Ready for judges |
+| 17:45 | Final restart: fresh tunnel, Join codes ready, **New exercise** pressed | Ready for judges |
 
 **If Percept-1 can't work by 16:15:** stop trying. Demo with the browser phone (same brain, same screen) and tell the Mazed judges what's built in `percept/agent.py`.
 
@@ -41,7 +41,7 @@ Put your names here: **A =** ______________  **B =** ______________
 > **ROLLCALL: one AI on many calls at once.** In a crisis, the person who sees the bridge collapse and the driver heading for it are on different calls. ROLLCALL connects them. Mazed Percept-1 talks with each caller by voice and sees their camera. A shared brain (Grok) turns every sentence into facts, cross-checks reports by asking nearby witnesses, reroutes people live on a real OpenStreetMap map of Vienna, and pushes the news into the other live calls within a second. Rescues need a human click. Tested on 123 scripted disasters, with Grok playing messy, half-German callers: score ___ / ___.
 
 ## Together at 18:00 (judging)
-- **A** drives the laptop and the screen (Start demo, Mark as wrong, Approve).
+- **A** drives the laptop and the screen (New exercise, Mark as wrong, Approve).
 - **B** talks: opening line, hands phones to judges, "you can lie", the close and the score.
 - Swap only if one of you is clearly better at it after the rehearsals.
 

@@ -32,7 +32,7 @@ SERVER = os.environ.get("ROLLCALL_URL", f"http://127.0.0.1:{os.environ.get('PORT
 CALL_KEY = json.loads((ROOT / "keys.json").read_text("utf-8"))["call"]
 POLL_SECONDS = float(os.environ.get("ROLLCALL_POLL_SECONDS", "1.2"))
 VOICE = os.environ.get("PERCEPT_VOICE", "sophie")
-BACKUP_SECONDS = float(os.environ.get("ROLLCALL_BACKUP_SECONDS", "6"))
+BACKUP_SECONDS = float(os.environ.get("ROLLCALL_BACKUP_SECONDS", "10"))
 AGENT_NAME = os.environ.get("LIVEKIT_AGENT_NAME", "rollcall")
 
 
