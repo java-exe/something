@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import time
 from pathlib import Path
 
 import aiohttp
@@ -31,6 +32,7 @@ SERVER = os.environ.get("ROLLCALL_URL", f"http://127.0.0.1:{os.environ.get('PORT
 CALL_KEY = json.loads((ROOT / "keys.json").read_text("utf-8"))["call"]
 POLL_SECONDS = float(os.environ.get("ROLLCALL_POLL_SECONDS", "1.2"))
 VOICE = os.environ.get("PERCEPT_VOICE", "sophie")
+BACKUP_SECONDS = float(os.environ.get("ROLLCALL_BACKUP_SECONDS", "6"))
 AGENT_NAME = os.environ.get("LIVEKIT_AGENT_NAME", "rollcall")
 
 
@@ -79,7 +81,11 @@ system shares news between all of those calls. {role}
 START: Say "Hi, this is ROLLCALL. I am an AI, and this is an exercise." Then ask where they are and what they can see.
 
 HOW YOU WORK
-- Everything the caller says is passed to the coordination system automatically. You do not need to repeat it.
+- After EVERY caller turn that contains any information, call tell_rollcall: a place and what is happening
+  there, where the caller is, someone stuck or hurt, help they can offer, that they can no longer help, or a
+  yes/no answer to "Did you mean ...?". Fill in only what they actually said. Do not call it for small talk.
+  Spell street and place names as the caller said them; if unsure which place they meant, set sure to false.
+- If tell_rollcall returns ROLLCALL NEWS, tell the caller that news right away.
 - When you receive a message that starts with "ROLLCALL NEWS", tell the caller that news straight away,
   short and clear, even if it means interrupting yourself. Keep the words "unconfirmed", "confirmed" and
   "correction". Never make a report sound more certain than it is. Use the street and bridge names exactly.
@@ -116,10 +122,13 @@ class Link:
         self.caller = caller
         self.http = http
 
-    async def turn(self, text=""):
+    async def turn(self, text="", facts=None):
+        body = {"caller": self.caller, "text": text}
+        if facts:
+            body["facts"] = facts
         try:
             async with self.http.post(f"{SERVER}/turn", params={"key": CALL_KEY, "via": "percept"},
-                                      json={"caller": self.caller, "text": text},
+                                      json=body,
                                       timeout=aiohttp.ClientTimeout(total=5)) as r:
                 if r.status != 200:
                     log.warning("ROLLCALL server answered %s", r.status)
@@ -131,9 +140,35 @@ class Link:
 
 
 class Rollcall(Agent):
+    reported_at = 0.0  # when Percept-1 last called tell_rollcall
+
     def __init__(self, link, instructions):
         super().__init__(instructions=instructions)
         self.link = link
+
+    @function_tool
+    async def tell_rollcall(self, what_caller_said: str, place: str = "", state: str = "", sure: bool = True,
+                            my_location: str = "", needs: str = "", offers: str = "", cannot_help: bool = False,
+                            answer: str = "") -> str:
+        """Pass on what the caller just said to the coordination system, which shares it with all other calls.
+
+        Args:
+            what_caller_said: one short English sentence with the caller's claim, e.g. "The Reichsbrücke collapsed"
+            place: the street, bridge or place the claim is about, as the caller named it, e.g. "Reichsbrücke"; empty if none
+            state: "bad" if that place is blocked, damaged, flooded or dangerous; "ok" if it is open, intact or safe; empty if no claim
+            sure: false if you are not sure which place the caller meant
+            my_location: where the caller says they are right now; empty if they did not say
+            needs: "evacuation" if the caller is stuck or must be picked up, "medical" if someone is hurt; empty otherwise
+            offers: "vehicle", "boat" or "medical" if the caller can help with that; empty otherwise
+            cannot_help: true if the caller says they can no longer help
+            answer: "yes" or "no" if the caller is answering a "Did you mean ...?" question; empty otherwise
+        """
+        self.reported_at = time.monotonic()
+        facts = {"what": what_caller_said, "place": place, "state": state, "sure": sure, "my_location": my_location,
+                 "needs": needs, "offers": offers, "cannot_help": cannot_help, "answer": answer}
+        log.info("Percept-1 understood: %s", facts)
+        news = news_text(await self.link.turn(what_caller_said, facts))
+        return f"ROLLCALL NEWS for this caller, tell them now: {news}" if news else "Recorded. No news for this caller yet."
 
     @function_tool
     async def report_what_i_see(self, description: str) -> str:
@@ -142,6 +177,7 @@ class Rollcall(Agent):
         Args:
             description: a short factual description of what is visible, e.g. "water over the road, cars stuck"
         """
+        self.reported_at = time.monotonic()
         reply = await self.link.turn(f"(camera) I can see: {description}")
         return news_text(reply) or "Passed on. No news for this caller yet."
 
@@ -158,7 +194,8 @@ def news_text(reply):
     return ""
 
 
-server = AgentServer()
+# Windows laptops start worker threads slowly, and a busy laptop must still accept calls.
+server = AgentServer(initialize_process_timeout=60, load_threshold=float("inf"))
 
 
 @server.rtc_session(agent_name=AGENT_NAME)
@@ -174,6 +211,7 @@ async def entrypoint(ctx: JobContext):
     link = Link(caller, http)
     session = AgentSession(llm=mazed.realtime.RealtimeModel(voice=VOICE, keyterms=keyterms()))
     speaking = asyncio.Lock()
+    rollcall = Rollcall(link, INSTRUCTIONS.format(role=role_of(caller), story=STORY))
 
     async def tell(text):
         # Push news into the live call. Percept-1 says it in its own words, at once.
@@ -192,12 +230,20 @@ async def entrypoint(ctx: JobContext):
         if not text:
             return
 
-        async def send():
+        heard = time.monotonic()
+
+        async def backup():
+            # Percept-1 normally reports through tell_rollcall. If it didn't within a few seconds,
+            # send the raw words so nothing is lost (the server's own brain reads them then).
+            await asyncio.sleep(BACKUP_SECONDS)
+            if rollcall.reported_at >= heard - 3:
+                return
+            log.info("No report from Percept-1, sending the words instead: %s", text)
             news = news_text(await link.turn(text))
             if news:
                 await tell(news)
 
-        asyncio.create_task(send())
+        asyncio.create_task(backup())
 
     async def poll():
         while True:
@@ -206,7 +252,7 @@ async def entrypoint(ctx: JobContext):
             if news:
                 await tell(news)
 
-    await session.start(agent=Rollcall(link, INSTRUCTIONS.format(role=role_of(caller), story=STORY)), room=ctx.room)
+    await session.start(agent=rollcall, room=ctx.room)
     poller = asyncio.create_task(poll())
 
     async def close():

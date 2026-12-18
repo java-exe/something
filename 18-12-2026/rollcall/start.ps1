@@ -1,8 +1,9 @@
 # ROLLCALL in one command: opens a public tunnel, then starts the server with that address.
 # Run:  powershell -ExecutionPolicy Bypass -File start.ps1        (Ctrl+C stops both)
-# Options: -Port 8788   -NoTunnel (local only, for testing without internet)
+# The tunnel uses http2 over port 443, because venue Wi-Fi often blocks the default (QUIC/UDP).
+# Options: -Port 8788   -NoTunnel (no cloudflared)   -PublicUrl https://... (a tunnel you opened yourself, e.g. localhost.run)
 
-param([int]$Port = 8788, [switch]$NoTunnel)
+param([int]$Port = 8788, [switch]$NoTunnel, [string]$PublicUrl = '')
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -10,17 +11,30 @@ Set-Location $here
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Write-Host 'Node is not installed or not on PATH.' -ForegroundColor Red; exit 1 }
 
+# An earlier run whose window was closed may still be running in the background. Stop it first.
+$old = Get-CimInstance Win32_Process | Where-Object {
+  ($_.Name -eq 'cloudflared.exe' -and $_.CommandLine -match "127\.0\.0\.1:$Port\b") -or
+  ($_.Name -eq 'node.exe' -and $_.CommandLine -like "*$here\server.mjs*") -or
+  ($_.Name -eq 'python.exe' -and $_.CommandLine -like "*$here\percept\agent.py*")
+}
+if ($old) {
+  $old | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Write-Host "Stopped an earlier ROLLCALL run that was still going ($(@($old).Count) programs)." -ForegroundColor Yellow
+  Start-Sleep -Seconds 1
+}
+$stamp = Get-Date -Format 'HHmmss'
+
 $tunnel = $null
-$public = ''
+$public = $PublicUrl.Trim().TrimEnd('/')
+if ($public) { $NoTunnel = $true }
 if (-not $NoTunnel) {
   $cf = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
   if (-not $cf -and (Test-Path 'C:\Program Files (x86)\cloudflared\cloudflared.exe')) { $cf = 'C:\Program Files (x86)\cloudflared\cloudflared.exe' }
   if (-not $cf) { Write-Host 'cloudflared not found. Install it, or run with -NoTunnel.' -ForegroundColor Red; exit 1 }
 
-  $log = Join-Path $env:TEMP "rollcall-tunnel-$Port.log"
-  if (Test-Path $log) { Remove-Item $log -Force }
+  $log = Join-Path $env:TEMP "rollcall-tunnel-$Port-$stamp.log"
   Write-Host 'Opening the public tunnel...'
-  $tunnel = Start-Process -FilePath $cf -ArgumentList @('tunnel', '--no-autoupdate', '--url', "http://127.0.0.1:$Port") `
+  $tunnel = Start-Process -FilePath $cf -ArgumentList @('tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', "http://127.0.0.1:$Port") `
     -RedirectStandardError $log -RedirectStandardOutput "$log.out" -WindowStyle Hidden -PassThru
 
   for ($i = 0; $i -lt 60 -and -not $public; $i++) {
@@ -57,7 +71,7 @@ $envText = if (Test-Path (Join-Path $here '.env')) { Get-Content (Join-Path $her
 $py = Join-Path $here 'percept\.venv\Scripts\python.exe'
 $hasVoice = ($envText -match '(?m)^MAZED_API_KEY=\S') -and ($envText -match '(?m)^LIVEKIT_URL=\S') -and ($envText -match '(?m)^LIVEKIT_API_KEY=\S') -and ($envText -match '(?m)^LIVEKIT_API_SECRET=\S')
 if ($hasVoice -and (Test-Path $py)) {
-  $alog = Join-Path $env:TEMP "rollcall-agent-$Port.log"
+  $alog = Join-Path $env:TEMP "rollcall-agent-$Port-$stamp.log"
   $agent = Start-Process -FilePath $py -ArgumentList @((Join-Path $here 'percept\agent.py'), 'start') -WorkingDirectory (Join-Path $here 'percept') `
     -RedirectStandardError $alog -RedirectStandardOutput "$alog.out" -WindowStyle Hidden -PassThru
   Write-Host "Mazed Percept-1 agent: started (log: $alog)" -ForegroundColor Green

@@ -100,8 +100,8 @@ export async function askGrok(world, state, from, text, { key, url, model, effor
 // ---- fallback: word rules, English and German ----
 const has = (t, words) => words.some((w) => t.includes(w));
 const BAD = ['collapse', 'gone', 'destroyed', 'broken', 'blocked', 'closed', 'flooded', 'under water', 'fire', 'burning', 'gas leak', 'gas smell', 'fallen', 'landslide', 'washed away', 'dangerous', 'impassable', 'power is out', 'no power',
-  'eingestürzt', 'kaputt', 'gesperrt', 'überflutet', 'überschwemmt', 'brennt', 'feuer', 'unter wasser', 'gefährlich', 'blockiert', 'weggespült'];
-const OK = ['is fine', 'looks fine', 'is open', 'still open', 'still standing', 'is safe', 'is clear', 'looks normal', 'is intact', 'is ok', 'is dry', 'is passable', 'ist offen', 'steht noch', 'ist frei', 'ist sicher', 'ist in ordnung', 'sieht normal aus'];
+  'eingestürzt', 'kaputt', 'gesperrt', 'überflutet', 'überschwemmt', 'brennt', 'feuer', 'unter wasser', 'gefährlich', 'blockiert', 'weggespült', 'ist weg'];
+const OK = ['is fine', 'looks fine', 'is open', 'is open again', 'still open', 'still standing', 'is still standing', 'is safe', 'is clear', 'looks normal', 'is intact', 'is ok', 'is dry', 'is passable', "hasn't collapsed", 'has not collapsed', 'ist offen', 'ist wieder offen', 'steht noch', 'ist frei', 'ist sicher', 'ist in ordnung', 'sieht normal aus'];
 const NEGATED_BAD = /\b(not|isn't|never|wasn't|nicht|kein|keine)\b[\w\säöüß]{0,14}(collapse|gone|destroyed|broken|blocked|closed|flooded|fire|burning|dangerous|eingestürzt|kaputt|gesperrt|überflutet|brennt|blockiert)/;
 const UNSURE = ["can't see", 'cannot see', "don't know", 'do not know', 'no idea', 'not sure', 'kann ich nicht sehen', 'weiß nicht', 'keine ahnung'];
 
@@ -110,7 +110,7 @@ export function useRules(world, state, from, text) {
   const t = text.toLowerCase();
   const heard = world.hear(text, { near: state.people[from]?.location, likely: likelyRoads(state) });
 
-  if (has(t, ['stuck', 'trapped', "can't get out", 'pick me up', 'need to be picked up', 'sitze fest', 'komme nicht raus'])) { out.person.needs.push('evacuation'); out.person.status = 'danger'; }
+  if (has(t, ['stuck', 'trapped', "can't get out", 'we need to get out', 'we have to get out', 'pick me up', 'need to be picked up', 'sitze fest', 'komme nicht raus', 'wir müssen raus'])) { out.person.needs.push('evacuation'); out.person.status = 'danger'; }
   if (has(t, ["i'm hurt", 'i am hurt', 'injured', 'bleeding', 'need a doctor', 'verletzt', 'brauche einen arzt'])) { out.person.needs.push('medical'); out.person.status = 'danger'; }
   if (has(t, ['i have a van', 'i have a car', 'i have a truck', 'i have a bus', "i've got a van", "i've got a car", 'i can drive', 'ich habe ein auto', 'ich hab ein auto', 'ich habe einen transporter', 'ich habe einen bus'])) out.person.offers.push('vehicle');
   if (has(t, ['i have a boat', "i've got a boat", 'ich habe ein boot', 'ich hab ein boot'])) out.person.offers.push('boat');

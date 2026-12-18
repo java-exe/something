@@ -6,7 +6,8 @@ import http from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createEngine } from './engine.mjs';
-import { createBrain, applyChanges } from './brain.mjs';
+import { createBrain, applyChanges, interpret } from './brain.mjs';
+import { cleanFacts, factsToChanges } from './facts.mjs';
 import { loadMap } from './maps.mjs';
 import { handleMcp } from './mcp.mjs';
 import { livekitReady, makeJoin } from './livekit.mjs';
@@ -118,10 +119,12 @@ function summarize(e, changes, hadQuestion) {
 
 // Answers at once with whatever is waiting. Thinking about the new sentence happens
 // in the background, so nobody on the phone has to wait for Grok.
-function handleTurn(caller, text, via = 'mazed') {
+// facts: what the voice model (Percept-1) already understood. Then no keyword guessing is needed.
+function handleTurn(caller, text, via = 'mazed', facts = null) {
   const e = engine;
   const waiting = e.collect(caller);
   let turn = null;
+  if (facts && !text) text = facts.what || facts.place || facts.answer || facts.myLocation;
   if (text) {
     turn = ++turnSeq;
     const record = { caller, summary: null, done: null };
@@ -130,7 +133,13 @@ function handleTurn(caller, text, via = 'mazed') {
     const before = thinking.get(caller) ?? Promise.resolve();
     record.done = before.then(async () => {
       const hadQuestion = Boolean(e.state.people[caller]?.pending);
-      const changes = await brain.think(e.state, caller, text);
+      const changes = facts
+        ? await interpret(e.state, caller, facts.answer || text, async () => {
+          const { changes: c, missed } = factsToChanges(world, e.state, caller, facts);
+          if (missed) console.log(`Caller ${caller} named a place the map doesn't know: ${missed}`);
+          return c;
+        })
+        : await brain.think(e.state, caller, text);
       if (e !== engine) return; // ignore answers from before a reset
       const start = e.state.log.length;
       applyChanges(e, caller, changes);
@@ -218,7 +227,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (caller) channel(caller).mazedAt = Date.now();
       const status = caller ? 200 : 400;
-      const reply = caller ? handleTurn(caller, text, url.searchParams.get('via') === 'percept' ? 'percept' : 'mazed') : { error: 'Send caller (a number from 1 to 999) and text.' };
+      const reply = caller ? handleTurn(caller, text, url.searchParams.get('via') === 'percept' ? 'percept' : 'mazed', cleanFacts(body?.facts)) : { error: 'Send caller (a number from 1 to 999) and text.' };
       // The Percept-1 agent checks for news every second; don't flood the technical list with those.
       if (url.searchParams.get('via') === 'percept' && !text && status === 200) return send(res, status, reply);
       requests = [{ at: Date.now(), method: req.method, status, body: raw.slice(0, 800), reply: JSON.stringify(reply) }, ...requests].slice(0, 10);

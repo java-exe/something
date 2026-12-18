@@ -64,4 +64,13 @@ export const viennaScenarios = [
   ['Crowd: closest of two drivers gets the class', [['6', 'I have a bus and I can drive.', 'offer:vehicle'], ['5', 'I am at the stadium and I have a car.', 'at:stadium offer:vehicle'], ['7', 'We are trapped in the WU building with twenty children, please pick us up.', 'need:evacuation']], { rescue: ['5>7', '2>3'] }],
   ['Crowd: paramedic for a hurt child', [['7', 'A child fell and is bleeding badly, we need a doctor.', 'need:medical'], ['5', 'I am a paramedic, I have an ambulance and I can help.', 'offer:medical']], { rescue: ['5>7'] }],
   ['Crowd: nurse has to cancel', [['7', 'A child fell and is bleeding badly, we need a doctor.', 'need:medical'], ['4', 'I am a nurse, I can come.', 'offer:medical'], ['approve'], ['4', "Sorry, I cannot leave the hospital, I can't help anymore.", 'gone']], { told: ['4', '7'], rescue: ['2>3'] }],
+  ["Hasn't collapsed", [['1', "The Reichsbrücke hasn't collapsed.", 'ok:Reichsbrücke']], { quiet: ['2', '3', '4'], status: { [RB]: 'clear' }, via: [RB] }],
+  ['Has not collapsed', [['1', 'The Reichsbrücke has not collapsed.', 'ok:Reichsbrücke']], { quiet: ['2', '3', '4'], status: { [RB]: 'clear' }, via: [RB] }],
+  ['Is still standing', [['1', 'The Reichsbrücke is still standing.', 'ok:Reichsbrücke']], { quiet: ['2', '3', '4'], status: { [RB]: 'clear' }, via: [RB] }],
+  ['Ist wieder offen', [['1', 'Die Reichsbrücke ist wieder offen.', 'ok:Reichsbrücke']], { quiet: ['2', '3', '4'], status: { [RB]: 'clear' }, via: [RB] }],
+  ['Is open again', [['1', 'The Reichsbrücke is open again.', 'ok:Reichsbrücke']], { quiet: ['2', '3', '4'], status: { [RB]: 'clear' }, via: [RB] }],
+  ['Ist weg', [['1', 'Die Reichsbrücke ist weg.', 'bad:Reichsbrücke']], { told: ['2', '3'], status: { [RB]: 'unconfirmed' }, avoid: [RB] }],
+  ['We need to get out', [['3', 'We need to get out.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
+  ['We have to get out', [['3', 'We have to get out.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
+  ['Wir müssen raus', [['3', 'Wir müssen raus.', 'need:evacuation'], ['2', 'I have a van and I can help.', 'offer:vehicle']], { rescue: ['2>3'], via: [RB] }, 'fresh'],
 ];
