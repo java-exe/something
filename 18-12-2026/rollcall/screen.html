@@ -25,15 +25,39 @@ svg{display:block;width:100%;height:auto}
 .unconfirmed,.disputed,.blocked{background:var(--warnbg);color:var(--warn)}.confirmed{background:var(--badbg);color:var(--bad)}
 .false,.clear,.approved,.arrived{background:var(--gobg);color:var(--go)}
 .soft{color:var(--soft);font-size:15px}.empty{color:var(--soft);margin:0}
-#flow .item{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 14px}
-#flow b{overflow-wrap:anywhere}#flow .told{color:var(--go)}
-#flow .text{overflow-wrap:anywhere}
 #note{padding:8px 24px;background:var(--warnbg);color:var(--warn)}#note:empty{display:none}
 details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:980px){main{grid-template-columns:1fr;padding:14px}}
+#proof{font-weight:700;font-size:15px;padding:4px 12px;border-radius:99px;text-decoration:none;background:var(--gobg);color:var(--go);border:1px solid #b9dfca}
+#proof.part{background:var(--warnbg);color:var(--warn);border-color:#ecd3a4}
+#proof[hidden]{display:none}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.qr{margin:0;text-align:center;cursor:zoom-in;border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff}
+.qr svg{width:100%;height:auto;image-rendering:pixelated}
+.qr figcaption{font-size:14px;font-weight:600;line-height:1.25;margin-top:4px}.qr figcaption span{display:block;font-weight:400;color:var(--soft)}
+#joinWarn{background:var(--badbg);color:var(--bad);font-weight:600;border-radius:8px;padding:8px 10px;margin-bottom:10px}#joinWarn:empty{display:none}
+#joinBase{display:flex;gap:8px;margin-top:10px;font-size:14px}#joinBase input{flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid #9fb0be;border-radius:6px}
+#big{position:fixed;inset:0;background:rgba(10,20,30,.88);display:flex;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#big[hidden]{display:none}
+#big figure{margin:0;background:#fff;border-radius:14px;padding:22px;text-align:center;max-width:min(92vw,92vh)}
+#big svg{width:min(78vw,72vh);height:auto}#big figcaption{font-size:28px;font-weight:700}#big figcaption span{display:block;font-size:18px;font-weight:400;color:var(--soft)}
+#replay .step{padding:10px 0;border-top:1px solid var(--line)}#replay .step:first-child{border-top:0;padding-top:0}
+#replay .head{display:grid;grid-template-columns:78px minmax(0,1fr);gap:2px 12px}
+#replay time{color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;padding-top:2px}
+#replay .said{font-weight:600;overflow-wrap:anywhere}
+#replay .via{font-size:12px;font-weight:700;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:6px;vertical-align:2px}
+#replay ul{list-style:none;margin:4px 0 0 90px;padding:0;display:grid;gap:5px}
+#replay li{overflow-wrap:anywhere;padding-left:22px;position:relative}
+#replay li::before{position:absolute;left:0;top:0;font-weight:700}
+#replay li.ai::before{content:"◆";color:#2d7fb8}#replay li.mem::before{content:"•";color:var(--soft)}
+#replay li.tell::before{content:"→";color:var(--go)}#replay li.ask::before{content:"?";color:var(--warn)}
+#replay li .why{display:block;color:var(--soft);font-size:14px}
+#replay li b{font-weight:600}
+@media(max-width:600px){#replay ul{margin-left:0}#replay .head{grid-template-columns:64px minmax(0,1fr)}}
 </style>
 <header>
-  <h1>ROLLCALL</h1><span id="ex">EXERCISE</span><p id="stats">Connecting…</p>
+  <h1>ROLLCALL</h1><span id="ex">EXERCISE</span><a id="proof" hidden target="_blank" rel="noopener noreferrer"></a><p id="stats">Connecting…</p>
+  <button id="showJoin">Join codes</button>
   <button id="preset" class="main">Start demo: van on its way</button>
   <button id="gaps">Ask about silent places</button>
   <button id="reset">Clear everything</button>
@@ -42,16 +66,19 @@ details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-w
 <main>
   <div class="col">
     <section aria-label="Map"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg></section>
-    <section><h2>One mind, many calls</h2><div id="flow"></div></section>
+    <section><h2>Replay: who said what, what the AI understood, who was told and why</h2><div id="replay"></div></section>
   </div>
   <div class="col">
     <section><h2>Needs your approval</h2><div id="approve"></div></section>
     <section><h2>Reports</h2><div id="facts"></div></section>
     <section><h2>Rescues</h2><div id="tasks"></div></section>
     <section id="backbox" hidden><h2>Call these people back</h2><div id="back"></div></section>
+    <section id="join"><h2>Join the exercise with your phone</h2><div id="joinWarn"></div><div class="qrs" id="qrs"><p class="empty">Making QR codes…</p></div>
+      <div id="joinBase"><label for="baseInput">Phone address</label><input id="baseInput" spellcheck="false" placeholder="https://…trycloudflare.com"></div></section>
   </div>
 </main>
 <details><summary>Technical: latest requests from Mazed</summary><div id="reqs"></div></details>
+<div id="big" hidden role="dialog" aria-label="Join code"></div>
 <script>
 const key = encodeURIComponent(new URLSearchParams(location.search).get('key') || '');
 const $ = (id) => document.getElementById(id);
@@ -199,19 +226,127 @@ function render() {
     return d;
   }), 'No rescues under way.');
 
-  // What was said, and who heard about it because of that.
-  const rows = [...s.log.filter((l) => l.type === 'said').map((l) => ({ at: l.at, who: name(l.from), text: '“' + l.text + '”' })),
-    ...s.messages.filter((m) => m.deliveredAt && m.deliveredAt !== m.queuedAt).map((m) => ({ at: m.deliveredAt, who: '→ ' + name(m.to), text: m.text, told: secs(m.deliveredAt - m.queuedAt) }))]
-    .sort((a, b) => b.at - a.at).slice(0, 12);
-  fill('flow', rows.map((r) => {
-    const d = el('div', 'item'); d.append(el('b', r.told ? 'told' : '', r.who)); const t = el('div', 'text', r.text);
-    if (r.told) t.append(el('div', 'soft', 'Told in their own call after ' + r.told)); d.append(t); return d;
-  }), 'Waiting for the first call.');
+  renderReplay(name);
 
   const late = [...new Set(s.messages.filter((m) => !m.deliveredAt && s.now - m.queuedAt > 20000).map((m) => m.to))];
   $('backbox').hidden = !late.length;
   $('back').replaceChildren(...late.map((id) => { const d = el('div', 'item', name(id)); d.append(el('div', 'soft', s.messages.filter((m) => m.to === id && !m.deliveredAt).map((m) => m.text).join(' '))); return d; }));
   $('reqs').replaceChildren(...s.requests.map((r) => el('pre', '', `${new Date(r.at).toLocaleTimeString()}  ${r.method}  ${r.status}\nreceived: ${r.body || '-'}\nreplied:  ${r.reply}`)));
+}
+
+// ---- replay: groups the log by sentence (or screen button) ----
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function why(q) {
+  const f = q.factId && state.facts.find((x) => x.id === q.factId), about = f ? f.summary : 'this report';
+  const t = q.said || q.text.replace(/^To [^:]*: /, '');
+  if (/^I want to be sure/.test(t)) return 'The place name was unclear, so the speaker is asked before anyone else is told';
+  if (/heard nothing from/.test(t)) return 'Nobody has said anything about that place yet';
+  if (/^Can you see/.test(t)) return `Nearest caller, asked to cross-check: ${about}`;
+  if (/describes .* differently/.test(t)) return `Callers disagree about: ${about}`;
+  if (/Change of plan/.test(t)) return `Their route used the closed road or place, so it was recalculated (${about})`;
+  if (/no safe route/i.test(t)) return `No safe route is left because of: ${about}`;
+  if (/cannot reach you|now needs about/.test(t)) return `Their helper's route changed because of: ${about}`;
+  if (/move away/.test(t)) return 'They are at that place';
+  if (/on your way/.test(t)) return 'It is on their route';
+  if (q.kind === 'task') return /stand down/.test(t) ? 'Someone else took over this rescue' : 'Rescue approved or changed';
+  if (f) return `They were told about this report before, so they hear the update (${q.factStatus || f.status})`;
+  return '';
+}
+function delivery(q, head) {
+  const m = state.messages.find((x) => x.id === q.msgId);
+  if (!m) return q.msgId ? 'replaced by a newer update' : '';
+  if (!m.deliveredAt) return 'waiting for their next turn';
+  if (head.type === 'screen' && /^Demo start/.test(head.text)) return 'part of the demo start';
+  const wait = m.deliveredAt - m.queuedAt;
+  return wait < 1000 ? 'told in their own call right away' : `told in their own call ${secs(wait)} later`;
+}
+function renderReplay(name) {
+  const groups = new Map();
+  for (const l of state.log) if (l.turn != null) (groups.get(l.turn) ?? groups.set(l.turn, []).get(l.turn)).push(l);
+  const list = [...groups.values()].map((g) => ({ g, head: g.find((l) => l.type === 'said' || l.type === 'screen') })).filter((x) => x.head)
+    .sort((a, b) => b.head.at - a.head.at || b.head.turn - a.head.turn).slice(0, 8);
+  fill('replay', list.map(({ g, head }) => {
+    const d = el('div', 'step'), h = el('div', 'head');
+    const words = el('div', 'said', head.type === 'said' ? `${name(head.from)} said “${head.text}”` : `Screen: ${head.text}`);
+    if (head.type === 'said') words.append(el('span', 'via', ({ phone: 'browser phone', percept: 'Mazed Percept-1 call', mcp: 'MCP call' })[head.via] || 'phone call'));
+    h.append(el('time', '', clock(head.at)), words);
+    d.append(h);
+    const ul = el('ul');
+    const u = g.find((l) => l.type === 'understood');
+    if (head.type === 'said') ul.append(el('li', 'ai', u ? `AI understood: ${u.text}` : 'AI is still working this out…'));
+    for (const l of g) {
+      if (l.type === 'fact') ul.append(el('li', 'mem', `Report now ${l.text.match(/\((\w+)\)$/)?.[1] ?? ''}: ${l.text.replace(/ \(\w+\)$/, '')}`));
+      else if (l.type === 'person' || l.type === 'task') ul.append(el('li', 'mem', l.text));
+      else if (l.type === 'queue') {
+        const li = el('li', l.kind === 'question' ? 'ask' : 'tell'), b = el('b', '', (l.kind === 'question' ? 'Asked ' : 'Told ') + name(l.to) + ': ');
+        li.append(b, document.createTextNode('“' + (l.said || l.text.replace(/^To [^:]*: /, '')) + '”'));
+        const why1 = why(l), when = delivery(l, head);
+        if (why1 || when) li.append(el('span', 'why', [why1 && 'Why: ' + why1, when].filter(Boolean).join(' · ')));
+        ul.append(li);
+      }
+    }
+    if (ul.childNodes.length) d.append(ul);
+    return d;
+  }), 'Waiting for the first call.');
+}
+
+// ---- join panel: QR codes with the call key only ----
+let join = null, qrLib = null;
+const isLocal = (u) => /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
+const joinBase = () => (localStorage.getItem('rollcall-public') || join?.publicUrl || location.origin).replace(/\/+$/, '');
+function qrFigure(item, big) {
+  const m = qrLib.qrMatrix(item.url, { ecl: 'M' }), n = m.length + 8;
+  const svg = sv('svg', { viewBox: `0 0 ${n} ${n}`, 'shape-rendering': 'crispEdges', role: 'img', 'aria-label': 'QR code: ' + item.label });
+  svg.append(sv('rect', { width: n, height: n, fill: '#fff' }), sv('path', { d: qrLib.qrSvgPath(m), fill: '#000' }));
+  const f = el('figure', big ? '' : 'qr'), c = el('figcaption', '', item.label);
+  if (item.sub) c.append(el('span', '', item.sub));
+  f.append(svg, c);
+  return f;
+}
+async function renderJoin() {
+  try {
+    join ??= await get('/join');
+    qrLib ??= await import('/qr.mjs');
+  } catch { $('qrs').replaceChildren(el('p', 'empty', 'Could not make the QR codes.')); return; }
+  const base = joinBase(), admin = decodeURIComponent(key);
+  $('baseInput').value = base;
+  $('joinWarn').textContent = isLocal(base) ? `Phones can't reach ${base}. Start with start.ps1 or set PUBLIC_URL (or paste the tunnel address below).` : '';
+  const link = (extra = '') => `${base}/phone?key=${encodeURIComponent(join.call)}${extra}`;
+  const items = [{ label: 'Any role', sub: 'choose on the phone', url: link() },
+    ...join.people.map((p) => ({ label: `${p.id} · ${p.name}`, sub: p.place || '', url: link('&caller=' + p.id) }))];
+  // Never put the admin key in a QR code.
+  const safe = items.filter((i) => !admin || !i.url.includes(admin));
+  $('qrs').replaceChildren(...safe.map((i) => { const f = qrFigure(i); f.onclick = () => showBig(safe, safe.indexOf(i)); return f; }));
+  $('showJoin').onclick = () => showBig(safe, 0);
+}
+function showBig(items, i) {
+  const box = $('big'), item = items[(i + items.length) % items.length];
+  const f = qrFigure(item, true);
+  const hint = el('p', 'soft', 'Scan with your phone camera. Click for the next code, Esc to close.');
+  f.append(hint);
+  box.replaceChildren(f);
+  box.hidden = false;
+  box.onclick = (e) => { if (i + 1 < items.length) showBig(items, i + 1); else box.hidden = true; };
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('big').hidden = true; });
+$('baseInput').addEventListener('change', () => {
+  const v = $('baseInput').value.trim().replace(/\/+$/, '');
+  if (!v || v === (join?.publicUrl || location.origin)) localStorage.removeItem('rollcall-public');
+  else if (/^https?:\/\/[^\s/]+$/i.test(v)) localStorage.setItem('rollcall-public', v);
+  renderJoin();
+});
+
+// ---- proof score badge ----
+async function proof() {
+  try {
+    const p = await get('/proof-score'), b = $('proof'), sc = p.score;
+    if (!sc) { b.hidden = true; return; }
+    b.hidden = false;
+    b.className = sc.passed === sc.total ? '' : 'part';
+    b.textContent = `Proof: ${sc.passed}/${sc.total} passed` + (sc.mode ? ` · ${sc.mode === 'grok' && sc.model ? sc.model : sc.mode}` : '');
+    b.title = [(sc.when ? 'Run ' + new Date(sc.when).toLocaleString() : ''), ...(sc.sets || []).map((x) => `${x.name}: ${x.passed}/${x.total}`)].filter(Boolean).join('\n');
+    if (p.page) b.href = '/proof?key=' + key; else b.removeAttribute('href');
+  } catch {}
 }
 
 async function tick(force) {
@@ -222,5 +357,6 @@ $('preset').onclick = async () => { await post('/preset'); tick(true); };
 $('gaps').onclick = async () => { await post('/gaps'); tick(true); };
 $('reset').onclick = async () => { await post('/reset'); tick(true); };
 tick(); setInterval(tick, 700);
+renderJoin(); proof(); setInterval(proof, 15000);
 </script>
 </html>

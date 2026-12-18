@@ -50,8 +50,10 @@ export function createEngine(world, now = Date.now) {
     s.messages = s.messages.filter((m) => m.deliveredAt || m.to !== to || m.kind !== kind ||
       !((factId && m.factId === factId) || (taskId && m.taskId === taskId)));
     const fact = s.facts.find((f) => f.id === factId);
-    s.messages.push({ id: nextId++, to, text, kind, factId, taskId, queuedAt: now(), causeAt: fact?.changedAt ?? now(), deliveredAt: null });
-    log('queue', `To ${person(to).name}: ${text}`, { to, factId });
+    const msgId = nextId++;
+    s.messages.push({ id: msgId, to, text, kind, factId, taskId, queuedAt: now(), causeAt: fact?.changedAt ?? now(), deliveredAt: null });
+    // msgId, kind, taskId and factStatus are extra detail for the replay panel on the screen.
+    log('queue', `To ${person(to).name}: ${text}`, { to, factId, msgId, kind, taskId, factStatus: fact?.status ?? null, said: text });
   }
 
   function collect(id) {

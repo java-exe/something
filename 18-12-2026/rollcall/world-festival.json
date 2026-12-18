@@ -1,0 +1,24 @@
+{
+  "town": "Vienna: Donauinsel festival",
+  "roads": "vienna-roads.json",
+  "view": { "south": 48.2165, "west": 16.3835, "north": 48.2445, "east": 16.4255 },
+  "labels": ["Reichsbrücke", "Brigittenauer Brücke", "Handelskai", "Lassallestraße"],
+  "places": {
+    "stage": { "name": "Main stage", "at": [48.2335, 16.4028], "words": ["main stage", "stage", "hauptbühne", "bühne"] },
+    "medictent": { "name": "Medic tent", "at": [48.2365, 16.3995], "words": ["medic tent", "first aid tent", "sanitätszelt", "erste hilfe zelt"] },
+    "ubahn": { "name": "U1 Donauinsel", "at": [48.2286, 16.41], "words": ["u1", "u bahn", "ubahn", "subway", "donauinsel station"] },
+    "northexit": { "name": "North exit", "at": [48.2383, 16.3968], "words": ["north exit", "nordausgang", "brigittenau exit"] },
+    "shuttle": { "name": "Shuttle stop", "at": [48.2244, 16.4055], "words": ["shuttle stop", "shuttle", "mexikoplatz"] },
+    "copa": { "name": "Copa Beach", "at": [48.2318, 16.4122], "words": ["copa beach", "copa", "copacagrana", "copa cagrana"] },
+    "praterstern": { "name": "Praterstern", "at": [48.2181, 16.3915], "words": ["praterstern"] },
+    "donauturm": { "name": "Donauturm", "at": [48.2402, 16.41], "words": ["donauturm", "danube tower"] }
+  },
+  "people": {
+    "1": { "name": "Festival guest", "location": "stage", "card": "You are in the crowd in front of the main stage on the Donauinsel. A storm is coming and the music has stopped.", "goal": "Tell the AI what you see. Invent any news you like about the stage, the exits, the bridges or the U-Bahn. You may lie." },
+    "2": { "name": "Shuttle driver", "location": "shuttle", "card": "You drive the festival shuttle van. You are at the shuttle stop at Mexikoplatz, at the city end of the Reichsbrücke.", "goal": "Tell the AI you have a van. Follow its directions, and stay on the line by chatting about what you see." },
+    "3": { "name": "Guest in a wheelchair", "location": "copa", "card": "You use a wheelchair and are at Copa Beach, across the Neue Donau from the festival. The lift to the U-Bahn is out of order.", "goal": "Tell the AI you are stuck and need to be picked up. You can see the Reichsbrücke from where you are." },
+    "4": { "name": "Festival doctor", "location": "medictent", "card": "You are the doctor in the medic tent on the island, between the main stage and the Brigittenauer Brücke, where ambulances can reach the island.", "goal": "Tell the AI you are a doctor. Answer its questions truthfully, even if someone else lied." },
+    "5": { "name": "Steward", "location": "northexit", "card": "You are a steward at the north exit, where the crowd leaves the island over the Brigittenauer Brücke.", "goal": "Tell the AI how full the exit and the bridge are. Say if people are pushing or if you have to close the exit." },
+    "6": { "name": "U-Bahn staff", "location": "ubahn", "card": "You work for the U-Bahn at the U1 Donauinsel station, on the Reichsbrücke above the island.", "goal": "Tell the AI if the platform is too full, if trains stop, or if you have to close the station." }
+  }
+}

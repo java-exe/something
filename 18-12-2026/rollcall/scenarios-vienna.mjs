@@ -1,4 +1,4 @@
-// 40 test disasters on the real Vienna map. Same format as scenarios.mjs, but with real street names
+// Test disasters on the real Vienna map: the first 40 use the four core callers, the rest the crowd (callers 5 to 10). Same format as scenarios.mjs, but with real street names
 // ("_" stands for a space in the meaning column). The van (2) starts at Praterstern and is already
 // driving to Schüttauplatz (3) over Lassallestraße and the Reichsbrücke, unless "fresh" is set.
 // "misheard" lines copy typical speech recognition mistakes. An unsure match must lead to a question.
@@ -45,4 +45,23 @@ export const viennaScenarios = [
   ['Van arrives', [['2', 'I am at Schüttauplatz now.', 'at:schuettauplatz']], { told: ['3'], quiet: ['1', '4'] }],
   ['Van breaks down, car from the stadium', [['2', 'My van broke down.', 'gone'], ['5', 'I am at the stadium and I have a car.', 'at:stadium offer:vehicle']], { told: ['3'], rescue: ['5>3'] }],
   ['New volunteer at WU', [['7', 'I am at the WU campus and I have a car.', 'at:wu offer:vehicle']], { quiet: ['1', '2', '3', '4'], place: { 7: 'wu' } }],
+  // ---- Crowd mode: 5 paramedic at the stadium, 6 bus driver at the Millennium Tower, 7 teacher at the WU Campus,
+  // 8 shop owner on Handelskai (German only), 9 boat crew at Marina Wien, 10 tourist at the Donauturm (English only).
+  ['Crowd: shop owner sees the detour flood', [['1', 'The Reichsbrücke just collapsed!', 'bad:Reichsbrücke'], ['8', 'Der Handelskai ist überflutet, das Wasser steht vor meinem Geschäft.', 'bad:Handelskai']], { told: ['2', '3'], asked: ['6'], status: { Handelskai: 'unconfirmed' }, via: [BB], avoid: [RB, 'Handelskai'] }],
+  ['Crowd: German shop owner confirms an English tourist', [['10', 'The Brigittenauer Brücke is closed, there are police cars everywhere.', 'bad:Brigittenauer_Brücke'], ['8', 'Ja, die Brigittenauer Brücke ist gesperrt.', 'bad:Brigittenauer_Brücke=']], { quiet: ['2', '3'], asked: ['8'], status: { [BB]: 'confirmed' }, via: [RB] }],
+  ['Crowd: tourist does not know the bridge name', [['10', 'The big bridge next to the tower is closed.', 'bad:Reichsbrücke?']], { quiet: ['2', '3'], asked: ['10'], noReport: true, via: [RB] }],
+  ['Crowd: shop owner changes her story', [['1', 'The Reichsbrücke just collapsed!', 'bad:Reichsbrücke'], ['8', 'Die Brigittenauer Brücke ist gesperrt.', 'bad:Brigittenauer_Brücke'], ['8', 'Entschuldigung, die Brigittenauer Brücke ist offen, ich habe mich geirrt.', 'ok:Brigittenauer_Brücke=']], { told: ['2', '3'], asked: ['10'], status: { [BB]: 'false' }, via: [BB], avoid: [RB] }],
+  ['Crowd: German yes to "Did you mean"', [['8', 'Die Brigitenau Brücke ist gesperrt.', 'bad:Brigittenauer_Brücke?'], ['8', 'Ja, genau die.', '']], { quiet: ['2', '3'], asked: ['8', '10'], status: { [BB]: 'unconfirmed' }, via: [RB] }],
+  ['Crowd: German and English in one sentence', [['1', 'The Reichsbrücke just collapsed!', 'bad:Reichsbrücke'], ['6', 'Die Brigittenauer Brücke ist gesperrt, the police just closed it.', 'bad:Brigittenauer_Brücke']], { told: ['2', '3'], asked: ['8'], via: [PB], avoid: [RB, BB] }],
+  ['Crowd: the only van breaks down', [['2', 'My van broke down.', 'gone']], { told: ['3'], noRescue: true }],
+  ['Crowd: van breaks down, bus takes over', [['2', 'My van broke down.', 'gone'], ['6', 'I have a bus here at the Millennium Tower and I can drive.', 'offer:vehicle'], ['approve']], { told: ['3', '6'], rescue: ['6>3'] }],
+  ['Crowd: van breaks down, boat from the marina', [['2', 'My van broke down.', 'gone'], ['9', 'I have a boat here at the marina.', 'offer:boat']], { told: ['3'], rescue: ['9>3'] }],
+  ['Crowd: two callers contradict about Handelskai', [['6', 'The Handelskai is flooded, the water is coming over the wall.', 'bad:Handelskai'], ['8', 'Nein, der Handelskai ist frei, ich stehe direkt davor.', 'ok:Handelskai=']], { quiet: ['2', '3'], asked: ['6', '9'], status: { Handelskai: 'disputed' }, via: [RB] }],
+  ['Crowd: hearsay from the tower, eyewitnesses at the stadium', [['10', 'Somebody up here on the tower told me the stadium is on fire.', 'bad:stadium'], ['5', 'No, the stadium is fine, I am standing right in front of it.', 'ok:stadium='], ['9', 'The stadium looks normal from here.', 'ok:stadium=']], { told: ['5'], quiet: ['2', '3'], asked: ['5', '9', '10'], status: { stadium: 'false' }, via: [RB] }],
+  ['Crowd: far-away caller passes on hearsay', [['9', 'My friend just texted me that the Floridsdorfer Brücke is closed.', 'bad:Floridsdorfer_Brücke']], { quiet: ['2', '3'], asked: ['6'], notAsked: ['1', '10'], status: { 'Floridsdorfer Brücke': 'unconfirmed' }, via: [RB] }],
+  ['Crowd: gas leak where the bus waits', [['1', 'There is a gas leak at the Millennium Tower!', 'bad:millennium']], { told: ['6'], quiet: ['2', '3', '4'], asked: ['6'], status: { millennium: 'unconfirmed' } }],
+  ['Crowd: bus for the school class', [['7', 'We are trapped in the WU building with twenty children, please pick us up.', 'need:evacuation'], ['6', 'I have a bus and I can drive.', 'offer:vehicle'], ['approve']], { told: ['6', '7'], rescue: ['6>7', '2>3'], via: [RB] }],
+  ['Crowd: closest of two drivers gets the class', [['6', 'I have a bus and I can drive.', 'offer:vehicle'], ['5', 'I am at the stadium and I have a car.', 'at:stadium offer:vehicle'], ['7', 'We are trapped in the WU building with twenty children, please pick us up.', 'need:evacuation']], { rescue: ['5>7', '2>3'] }],
+  ['Crowd: paramedic for a hurt child', [['7', 'A child fell and is bleeding badly, we need a doctor.', 'need:medical'], ['5', 'I am a paramedic, I have an ambulance and I can help.', 'offer:medical']], { rescue: ['5>7'] }],
+  ['Crowd: nurse has to cancel', [['7', 'A child fell and is bleeding badly, we need a doctor.', 'need:medical'], ['4', 'I am a nurse, I can come.', 'offer:medical'], ['approve'], ['4', "Sorry, I cannot leave the hospital, I can't help anymore.", 'gone']], { told: ['4', '7'], rescue: ['2>3'] }],
 ];

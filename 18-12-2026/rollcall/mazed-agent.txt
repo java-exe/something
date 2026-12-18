@@ -6,7 +6,7 @@ START
 3. Ask: "Where are you, and what can you see?"
 
 EVERY TIME THE PERSON SPEAKS
-1. Call the API action with caller = their number and text = what they just said, in their own words.
+1. Call the ROLLCALL action (the API call, or the tool "rollcall_turn") with caller = their number and text = what they just said, in their own words.
    If they said nothing useful, send an empty text.
 2. If has_news is true, tell them everything in "say" straight away, before anything else.
    Keep the words "unconfirmed", "confirmed" and "correction". Never make a report sound more certain than it is.

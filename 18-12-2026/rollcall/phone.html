@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16222e">
+<meta name="referrer" content="no-referrer">
+<title>ROLLCALL phone · EXERCISE</title>
+<style>
+:root{--ink:#16222e;--soft:#526272;--line:#d3dbe2;--bg:#f3f6f8;--card:#fff;--go:#0b6b4f;--bad:#b3261e;--warn:#8a5200;--warnbg:#fff1d6;--q:#124f78;--qbg:#e3f0fa}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;min-height:100%;height:100dvh}
+header{background:var(--ink);color:#fff;padding:10px 14px calc(10px) 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:21px;margin:0;letter-spacing:.03em}
+.ex{background:var(--bad);color:#fff;font-weight:800;padding:2px 10px;border-radius:6px;letter-spacing:.08em;font-size:17px}
+header small{flex-basis:100%;font-size:14px;color:#d8e1e8}
+button{font:inherit;border-radius:12px;border:2px solid #9fb0be;background:#fff;color:var(--ink);padding:12px 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid #2d7fb8;outline-offset:2px}
+button.main{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+button:disabled{opacity:.5}
+.view{flex:1;display:flex;flex-direction:column;min-height:0}
+#setup{overflow:auto;padding:14px;gap:12px}
+#setup h2{font-size:20px;margin:6px 0 0}
+.langs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.langs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.roles{display:grid;gap:10px}
+.role{text-align:left;display:block;width:100%}
+.role b{display:block;font-size:20px}.role span{color:var(--soft);font-size:16px}
+.role[aria-pressed=true]{border-color:var(--go);box-shadow:0 0 0 3px var(--go) inset}
+.other{display:flex;gap:10px;align-items:center}
+.other input{width:6.5em}
+input,textarea{font:inherit;padding:12px;border-radius:12px;border:2px solid #9fb0be;background:#fff;color:var(--ink);min-width:0}
+.cardtext{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px}
+.cardtext p{margin:0 0 6px}.cardtext p:last-child{margin:0}
+#start{font-size:22px;padding:16px;width:100%}
+#startBar{position:sticky;bottom:0;margin:0 -14px -14px;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.line.cardtext{max-width:100%;font-size:16px}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:17px}
+.warn:empty{display:none}
+#call .who{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);font-size:17px}
+#call .who b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#call .who button{padding:6px 10px;font-size:15px;border-radius:9px}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.line{max-width:92%;padding:10px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere}
+.line small{display:block;font-size:13px;color:var(--soft);margin-bottom:2px;font-weight:600;letter-spacing:.02em}
+.me{align-self:flex-end;background:#e7eef3}
+.understood{background:#e8f5ee;border-color:#b9dfca}
+.question{background:var(--qbg);border-color:#b6d4ea;color:var(--q);font-weight:600}
+.note{align-self:center;background:transparent;border:0;color:var(--soft);font-size:15px;text-align:center}
+#status{padding:4px 12px;font-size:15px;color:var(--soft);min-height:1.6em}
+#status.err{color:var(--bad);font-weight:600}
+.controls{padding:8px 12px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px;background:var(--card);border-top:1px solid var(--line)}
+#yesno{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#yesno[hidden]{display:none}
+#yesno p{grid-column:1/-1;margin:0;font-weight:700;color:var(--q)}
+#yesno button{font-size:22px;font-weight:700;padding:14px}
+#ptt{width:100%;min-height:min(30vh,210px);border-radius:22px;border:0;background:var(--go);color:#fff;font-size:26px;font-weight:800;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#ptt small{font-size:16px;font-weight:500;opacity:.92;max-width:90%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#ptt.on{background:var(--bad);animation:pulse 1.2s infinite}
+#ptt[hidden]{display:none}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(179,38,30,.25)}}
+form.type{display:flex;gap:8px}
+form.type input{flex:1}
+.small{display:flex;gap:8px;flex-wrap:wrap}
+.small button{padding:8px 12px;font-size:16px;border-radius:10px}
+[hidden]{display:none!important}
+@media(min-width:700px){body{max-width:560px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+</style>
+<header>
+  <h1>ROLLCALL</h1><span class="ex">EXERCISE</span>
+  <small id="disclaimer">This is an exercise with an AI. It is not an emergency service. Real emergency: call 112.</small>
+</header>
+
+<section id="setup" class="view" aria-label="Choose caller">
+  <div class="warn" id="setupWarn"></div>
+  <h2 id="tLang">Language</h2>
+  <div class="langs">
+    <button type="button" data-lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="de" aria-pressed="false">Deutsch (AT)</button>
+  </div>
+  <h2 id="tWho">Who are you?</h2>
+  <div class="roles" id="roles"></div>
+  <div class="other"><label for="otherNum" id="tOther">Other caller number</label><input id="otherNum" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="5"></div>
+  <p class="cardtext" id="tPrivacy" style="font-size:15px;color:var(--soft)">What you say is sent to the exercise server and shown on the big screen. Speech recognition may use your browser's online service. Nothing is kept after the exercise.</p>
+  <div id="startBar"><button type="button" class="main" id="start" disabled>Start the call</button></div>
+  <p id="voiceBar" hidden style="text-align:center;margin:14px 0"><a id="voiceLink" href="#" style="color:#fff;font-weight:700;font-size:19px">🎥 Talk with the AI by voice and camera (Mazed Percept-1, English)</a></p>
+</section>
+
+<section id="call" class="view" aria-label="Call" hidden>
+  <div class="who"><b id="whoText">Caller</b><button type="button" id="change">Change</button></div>
+  <div id="log" aria-live="polite"></div>
+  <div id="status" role="status"></div>
+  <div class="controls">
+    <div id="yesno" hidden><p id="yesnoQ"></p><button type="button" class="main" id="yesBtn">Yes</button><button type="button" id="noBtn">No</button></div>
+    <button type="button" id="ptt" aria-label="Hold to talk"><span id="pttLabel">Hold to talk</span><small id="pttSub">or tap once to start and stop</small></button>
+    <form class="type" id="typeForm" autocomplete="off"><input id="typeBox" enterkeyhint="send" maxlength="600" placeholder="Or type here" aria-label="Type a message"><button class="main" id="sendBtn">Send</button></form>
+    <div class="small"><button type="button" id="mute" aria-pressed="false">Sound on</button><button type="button" id="repeat">Repeat</button></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search);
+const KEY = Q.get('key') || '';
+const K = encodeURIComponent(KEY);
+const $ = (id) => document.getElementById(id);
+// ?nospeech=1 turns voice off completely (a noisy room, or testing the text-only path).
+const NO_SPEECH = Q.get('nospeech') === '1';
+const SR = NO_SPEECH ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null;
+const TTS = !NO_SPEECH && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+const T = {
+  en: {
+    lang: 'Language', who: 'Who are you?', other: 'Other caller number', start: 'Start the call', change: 'Change',
+    disclaimer: 'This is an exercise with an AI. It is not an emergency service. Real emergency: call 112.',
+    privacy: "What you say is sent to the exercise server and shown on the big screen. Speech recognition may use your browser's online service. Nothing is kept after the exercise.",
+    hold: 'Hold to talk', holdSub: 'or tap once to start and stop', listening: 'Listening… let go to send', listeningTap: 'Listening… tap to send',
+    type: 'Or type here', send: 'Send', soundOn: 'Sound on', soundOff: 'Sound off', repeat: 'Repeat', yes: 'Yes', no: 'No', yesWord: 'yes', noWord: 'no',
+    caller: 'Caller', you: 'You', ai: 'ROLLCALL (AI)', understood: 'What I recorded', question: 'Question', place: 'at',
+    sending: 'Sending…', thinking: 'Recording what you said…', ready: 'Connected. News from other callers will be read out here.',
+    offline: 'Connection lost. Trying again…', noVoice: 'Voice input is not available in this browser. Please type below.',
+    heardNothing: "I didn't hear anything. Hold the button while you speak, or type below.",
+    micBlocked: 'The microphone is blocked. Allow it in your browser settings, or type below.',
+    voiceFailed: 'Voice input failed. Please type below.',
+    noKey: 'This link is missing its key. Please scan the QR code on the ROLLCALL screen again.',
+    busyMazed: 'This caller number is on a real phone call right now. Please choose another number.',
+    busyPhone: 'Someone else is using this caller number on another phone.', takeOver: 'Use it here anyway',
+    restarted: 'The exercise was restarted.', didYouMean: 'Did you mean', role: 'Your role', goal: 'Your task',
+    intro: (n, role) => `Hi, this is ROLLCALL. I am an AI, and this is an exercise, not a real emergency service. In a real emergency, call 112. You are caller ${n}${role ? ', ' + role : ''}. Where are you, and what can you see?`,
+    introHow: (voice) => voice ? ' Hold the green button and talk, or type below.' : ' Type your answer below.',
+  },
+  de: {
+    lang: 'Sprache', who: 'Wer sind Sie?', other: 'Andere Anrufer-Nummer', start: 'Anruf starten', change: 'Ändern',
+    disclaimer: 'Das ist eine Übung mit einer KI. Kein Notruf. Im echten Notfall: 112 anrufen.',
+    privacy: 'Was Sie sagen, geht an den Übungs-Server und wird auf dem großen Bildschirm gezeigt. Die Spracherkennung kann den Online-Dienst Ihres Browsers nutzen. Nach der Übung wird nichts gespeichert.',
+    hold: 'Halten zum Sprechen', holdSub: 'oder einmal tippen zum Starten und Stoppen', listening: 'Ich höre zu… loslassen zum Senden', listeningTap: 'Ich höre zu… tippen zum Senden',
+    type: 'Oder hier tippen', send: 'Senden', soundOn: 'Ton an', soundOff: 'Ton aus', repeat: 'Wiederholen', yes: 'Ja', no: 'Nein', yesWord: 'ja', noWord: 'nein',
+    caller: 'Anrufer', you: 'Sie', ai: 'ROLLCALL (KI)', understood: 'Was ich notiert habe', question: 'Frage', place: 'bei',
+    sending: 'Wird gesendet…', thinking: 'Ich notiere, was Sie gesagt haben…', ready: 'Verbunden. Neuigkeiten von anderen Anrufern werden hier vorgelesen.',
+    offline: 'Verbindung verloren. Neuer Versuch…', noVoice: 'Spracheingabe gibt es in diesem Browser nicht. Bitte unten tippen.',
+    heardNothing: 'Ich habe nichts gehört. Halten Sie den Knopf, während Sie sprechen, oder tippen Sie unten.',
+    micBlocked: 'Das Mikrofon ist gesperrt. Erlauben Sie es in den Browser-Einstellungen, oder tippen Sie unten.',
+    voiceFailed: 'Spracheingabe fehlgeschlagen. Bitte unten tippen.',
+    noKey: 'Diesem Link fehlt der Schlüssel. Bitte scannen Sie den QR-Code auf dem ROLLCALL-Bildschirm noch einmal.',
+    busyMazed: 'Diese Anrufer-Nummer ist gerade in einem echten Telefonat. Bitte wählen Sie eine andere Nummer.',
+    busyPhone: 'Jemand anderes verwendet diese Nummer auf einem anderen Handy.', takeOver: 'Trotzdem hier verwenden',
+    restarted: 'Die Übung wurde neu gestartet.', didYouMean: 'Meinten Sie', role: 'Ihre Rolle', goal: 'Ihre Aufgabe',
+    intro: (n, role) => `Hallo, hier ist ROLLCALL. Ich bin eine KI, und das ist eine Übung, kein echter Notruf. Im echten Notfall rufen Sie 112. Sie sind Anrufer ${n}${role ? ', ' + role : ''}. Wo sind Sie, und was sehen Sie?`,
+    introHow: (voice) => voice ? ' Halten Sie den grünen Knopf und sprechen Sie, oder tippen Sie unten.' : ' Tippen Sie Ihre Antwort unten.',
+  },
+};
+
+let lang = Q.get('lang') === 'de' || Q.get('lang') === 'de-AT' ? 'de' : Q.get('lang') === 'en' ? 'en' : (store.get('rollcall-lang') === 'de' ? 'de' : 'en');
+let people = [], caller = '', role = null, started = false, epoch = null, turnBusy = false, soundOn = store.get('rollcall-sound') !== 'off';
+let lastSpoken = null, held = [], pollTimer = null, take = false, failures = 0;
+const sid = (() => {
+  let s = null;
+  try { s = sessionStorage.getItem('rollcall-sid'); } catch {}
+  if (!s || !/^[a-z0-9]{6,40}$/.test(s)) {
+    const b = new Uint8Array(12);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+    s = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem('rollcall-sid', s); } catch {}
+  }
+  return s;
+})();
+const t = () => T[lang];
+
+// ---- text on screen ----
+function applyLang() {
+  document.documentElement.lang = lang === 'de' ? 'de-AT' : 'en';
+  $('tLang').textContent = t().lang; $('tWho').textContent = t().who; $('tOther').textContent = t().other;
+  $('change').textContent = t().change; $('disclaimer').textContent = t().disclaimer;
+  $('tPrivacy').textContent = t().privacy; $('typeBox').placeholder = t().type; $('sendBtn').textContent = t().send;
+  $('repeat').textContent = t().repeat; $('yesBtn').textContent = t().yes; $('noBtn').textContent = t().no;
+  $('mute').textContent = soundOn ? t().soundOn : t().soundOff; $('mute').setAttribute('aria-pressed', String(!soundOn));
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  setPtt(listening ? 'on' : 'idle');
+  showStart();
+}
+function addLine(kind, text, label) {
+  const d = document.createElement('div');
+  d.className = 'line ' + kind;
+  if (label) { const s = document.createElement('small'); s.textContent = label; d.append(s); }
+  d.append(document.createTextNode(text));
+  $('log').append(d);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function setStatus(text, err) { $('status').textContent = text || ''; $('status').className = err ? 'err' : ''; }
+
+// ---- speaking (every path works without speechSynthesis) ----
+function voiceFor(l) {
+  if (!TTS) return null;
+  let voices = [];
+  try { voices = TTS.getVoices() || []; } catch {}
+  const want = l === 'de' ? ['de-at', 'de-de', 'de'] : ['en-gb', 'en-us', 'en'];
+  for (const w of want) { const v = voices.find((x) => (x.lang || '').replace('_', '-').toLowerCase().startsWith(w)); if (v) return v; }
+  return null;
+}
+function speakNow(text, l) {
+  if (!TTS || !soundOn || !text) return;
+  try {
+    if (TTS.paused) TTS.resume();
+    // Short pieces: some browsers stop long utterances halfway.
+    for (const part of text.match(/[^.!?]+[.!?]*\s*/g) || [text]) {
+      if (!part.trim()) continue;
+      const u = new SpeechSynthesisUtterance(part.trim());
+      u.lang = l === 'de' ? 'de-AT' : 'en-GB';
+      const v = voiceFor(l); if (v) u.voice = v;
+      TTS.speak(u);
+    }
+  } catch {}
+}
+function say(text, l, kind = 'ai', label = t().ai) {
+  if (!text) return;
+  addLine(kind, text, label);
+  lastSpoken = { text, l };
+  if (listening) held.push({ text, l }); else speakNow(text, l);
+}
+function stopSpeaking() { if (TTS) try { TTS.cancel(); } catch {} }
+
+// ---- listening ----
+let rec = null, listening = false, heard = '', interim = '', recError = '', pressAt = 0, tapMode = false, ignoreUp = false;
+function setPtt(mode) {
+  const b = $('ptt');
+  b.classList.toggle('on', mode === 'on');
+  $('pttLabel').textContent = mode === 'on' ? (tapMode ? t().listeningTap : t().listening) : t().hold;
+  $('pttSub').textContent = mode === 'on' ? (heard + ' ' + interim).trim() || '…' : t().holdSub;
+  b.setAttribute('aria-label', $('pttLabel').textContent);
+}
+function startListening() {
+  if (!SR || listening) return;
+  stopSpeaking();
+  heard = ''; interim = ''; recError = '';
+  try {
+    rec = new SR();
+    rec.lang = lang === 'de' ? 'de-AT' : 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false; // mobile browsers repeat results in continuous mode
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      let fin = '', mid = '';
+      for (let i = 0; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else mid += r[0].transcript; }
+      heard = fin.trim(); interim = mid.trim();
+      setPtt('on');
+    };
+    rec.onerror = (ev) => { recError = ev.error || 'error'; };
+    rec.onend = () => {
+      listening = false; tapMode = false; rec = null;
+      setPtt('idle');
+      const text = (heard + ' ' + interim).trim();
+      if (text) sendText(text);
+      else if (recError === 'not-allowed' || recError === 'service-not-allowed') setStatus(t().micBlocked, true);
+      else if (recError && recError !== 'no-speech' && recError !== 'aborted') setStatus(t().voiceFailed + ' (' + recError + ')', true);
+      else setStatus(t().heardNothing);
+      flushHeld();
+    };
+    rec.start();
+    listening = true;
+    setStatus('');
+    setPtt('on');
+  } catch (e) {
+    listening = false; rec = null;
+    setStatus(t().voiceFailed, true);
+    setPtt('idle');
+  }
+}
+function stopListening() { if (rec && listening) try { rec.stop(); } catch { listening = false; setPtt('idle'); } }
+function flushHeld() { const h = held; held = []; for (const x of h) speakNow(x.text, x.l); }
+
+function setupPtt() {
+  const b = $('ptt');
+  if (!SR) { b.hidden = true; return; }
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (listening) { ignoreUp = true; stopListening(); return; } // second tap in tap mode
+    pressAt = Date.now(); tapMode = false; ignoreUp = false;
+    startListening();
+  });
+  const up = () => {
+    if (ignoreUp) { ignoreUp = false; return; }
+    if (!listening) return;
+    if (Date.now() - pressAt > 450) stopListening(); // held: release sends
+    else { tapMode = true; setPtt('on'); } // quick tap: keep listening until the next tap or a pause
+  };
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up);
+  b.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (listening) stopListening(); else { tapMode = true; startListening(); }
+  });
+}
+
+// ---- talking to the server ----
+async function api(method, path, body) {
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = ctl && setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(path, { method, cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ctl ? ctl.signal : undefined });
+    let j = {};
+    try { j = await r.json(); } catch {}
+    j._status = r.status;
+    return j;
+  } finally { if (timer) clearTimeout(timer); }
+}
+const q = (extra) => `?key=${K}&caller=${encodeURIComponent(caller)}&sid=${sid}&lang=${lang}${extra || ''}`;
+
+function handleBusy(r) {
+  const box = document.createElement('div');
+  box.className = 'line note';
+  box.textContent = r.busy === 'mazed' ? t().busyMazed : t().busyPhone;
+  const row = document.createElement('div');
+  row.className = 'small'; row.style.justifyContent = 'center'; row.style.marginTop = '8px';
+  if (r.busy === 'phone') { const b = document.createElement('button'); b.type = 'button'; b.textContent = t().takeOver; b.onclick = () => { take = true; started = true; box.remove(); setStatus(t().ready); poll(); }; row.append(b); }
+  const c = document.createElement('button'); c.type = 'button'; c.textContent = t().change; c.onclick = () => backToSetup(); row.append(c);
+  box.append(row);
+  $('log').append(box); $('log').scrollTop = $('log').scrollHeight;
+  setStatus(box.firstChild.textContent, true);
+  stopLoop();
+}
+
+function handlePoll(p, turnDone) {
+  if (epoch != null && p.epoch != null && p.epoch !== epoch) addLine('note', t().restarted);
+  if (p.epoch != null) epoch = p.epoch;
+  if (turnDone && p.understood) say(p.understood, lang, 'understood', t().understood);
+  for (const m of p.messages || []) say(m.text, 'en', m.kind === 'question' ? 'question' : 'ai', m.kind === 'question' ? t().question : t().ai);
+  if (p.pending) { $('yesnoQ').textContent = `${t().didYouMean} ${p.pending}?`; $('yesno').hidden = false; }
+  else $('yesno').hidden = true;
+  $('log').scrollTop = $('log').scrollHeight; // the yes/no row may have made the transcript shorter
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  if (!started) return;
+  if (!turnBusy) {
+    try {
+      const p = await api('GET', '/phone/poll' + q(take ? '&take=1' : ''));
+      take = false;
+      if (!started) return;
+      if (p.busy) return handleBusy(p);
+      if (p._status !== 200) throw new Error(p.error || p._status);
+      if (!turnBusy) handlePoll(p, false);
+      if (failures) { failures = 0; setStatus(t().ready); }
+    } catch (e) {
+      failures++;
+      if (failures >= 2) setStatus(t().offline, true);
+    }
+  }
+  pollTimer = setTimeout(poll, 2000);
+}
+function stopLoop() { started = false; clearTimeout(pollTimer); }
+
+async function sendText(text) {
+  text = String(text || '').trim().slice(0, 600);
+  if (!text || !started) return;
+  addLine('me', text, t().you);
+  turnBusy = true;
+  setStatus(t().sending);
+  try {
+    const r = await api('POST', '/turn' + q('&via=phone'), { caller, text });
+    if (r.busy) return handleBusy(r);
+    if (r._status !== 200) throw new Error(r.error || r._status);
+    if (r.has_news) say(r.say, 'en');
+    setStatus(t().thinking);
+    const p = await api('GET', '/phone/poll' + q('&turn=' + encodeURIComponent(r.turn || '')));
+    if (p.busy) return handleBusy(p);
+    if (p._status !== 200) throw new Error(p.error || p._status);
+    handlePoll(p, true);
+    setStatus('');
+  } catch (e) {
+    setStatus(t().offline, true);
+  } finally {
+    turnBusy = false;
+  }
+}
+
+// ---- choosing who you are ----
+function showStart() {
+  $('start').textContent = caller ? `${t().start}: ${caller}${role ? ' · ' + role.name : ''}` : t().start;
+}
+function roleCard() {
+  const box = document.createElement('div');
+  box.className = 'line cardtext';
+  if (!role) return null;
+  for (const [label, text] of [[t().role, `${role.name}${role.place ? ' (' + role.place + ')' : ''}`], ['', role.card], [t().goal, role.goal]]) {
+    if (!text) continue;
+    const p = document.createElement('p');
+    if (label) { const b = document.createElement('b'); b.textContent = label + ': '; p.append(b); }
+    p.append(document.createTextNode(text));
+    box.append(p);
+  }
+  return box;
+}
+function choose(id) {
+  caller = String(id || '').replace(/\D/g, '').slice(0, 3);
+  if (!/^[1-9]\d{0,2}$/.test(caller)) caller = '';
+  role = people.find((p) => p.id === caller) || null;
+  for (const b of document.querySelectorAll('.role')) b.setAttribute('aria-pressed', String(b.dataset.id === caller));
+  if (!role && caller) $('otherNum').value = caller;
+  $('start').disabled = !caller;
+  showStart();
+  const sel = document.querySelector('.role[aria-pressed=true]');
+  if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'center' });
+}
+function renderRoles() {
+  $('roles').replaceChildren(...people.map((p) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'role'; b.dataset.id = p.id; b.setAttribute('aria-pressed', 'false');
+    const name = document.createElement('b'); name.textContent = `${p.id} · ${p.name}`;
+    const where = document.createElement('span'); where.textContent = p.place || '';
+    b.append(name, where);
+    b.onclick = () => { $('otherNum').value = ''; choose(p.id); };
+    return b;
+  }));
+}
+
+async function wakeLock() { try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch {} }
+
+function startCall() {
+  if (!caller) return;
+  $('setup').hidden = true; $('call').hidden = false;
+  $('whoText').textContent = `${t().caller} ${caller}${role ? ' · ' + role.name : ''}`;
+  $('log').replaceChildren();
+  const card = roleCard();
+  if (card) $('log').append(card);
+  started = true; epoch = null; failures = 0;
+  // Spoken inside the tap, which also unlocks speech on iPhones.
+  say(t().intro(caller, role && role.name) + t().introHow(Boolean(SR)), lang);
+  if (!SR) setStatus(t().noVoice); else setStatus(t().ready);
+  wakeLock();
+  poll();
+}
+function backToSetup() {
+  stopLoop(); stopListening(); stopSpeaking();
+  $('call').hidden = true; $('setup').hidden = false;
+  $('yesno').hidden = true;
+}
+
+// ---- wiring ----
+for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => { lang = b.dataset.lang; store.set('rollcall-lang', lang); applyLang(); };
+$('otherNum').addEventListener('input', () => choose($('otherNum').value));
+$('start').onclick = startCall;
+$('change').onclick = backToSetup;
+$('typeForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('typeBox').value; $('typeBox').value = ''; stopSpeaking(); sendText(v); });
+$('yesBtn').onclick = () => { $('yesno').hidden = true; stopSpeaking(); sendText(t().yesWord); };
+$('noBtn').onclick = () => { $('yesno').hidden = true; stopSpeaking(); sendText(t().noWord); };
+$('mute').onclick = () => { soundOn = !soundOn; store.set('rollcall-sound', soundOn ? 'on' : 'off'); if (!soundOn) stopSpeaking(); applyLang(); };
+$('repeat').onclick = () => { if (lastSpoken) { stopSpeaking(); speakNow(lastSpoken.text, lastSpoken.l); } };
+document.addEventListener('visibilitychange', () => { if (started) wakeLock(); });
+if (TTS) try { TTS.getVoices(); TTS.onvoiceschanged = () => {}; } catch {}
+if (!TTS) { $('mute').hidden = true; $('repeat').hidden = true; }
+setupPtt();
+applyLang();
+
+(async () => {
+  if (!KEY) { $('setupWarn').textContent = t().noKey; return; }
+  try {
+    const r = await api('GET', '/phone/people?key=' + K);
+    if (r._status === 401) { $('setupWarn').textContent = t().noKey; return; }
+    people = r.people || [];
+    if (r.voice) {
+      $('voiceBar').hidden = false;
+      $('voiceLink').href = '/phone/voice?key=' + K + (Q.get('caller') ? '&caller=' + encodeURIComponent(Q.get('caller')) : '');
+    }
+  } catch { $('setupWarn').textContent = t().offline; }
+  renderRoles();
+  if (Q.get('caller')) choose(Q.get('caller'));
+})();
+</script>
+</html>

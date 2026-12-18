@@ -2,7 +2,7 @@
   "town": "Vienna",
   "roads": "vienna-roads.json",
   "view": { "south": 48.2005, "west": 16.368, "north": 48.2465, "east": 16.4492 },
-  "labels": ["Reichsbrücke", "Brigittenauer Brücke", "Praterbrücke", "Handelskai"],
+  "labels": ["Reichsbrücke", "Brigittenauer Brücke", "Praterbrücke", "Handelskai", "Lassallestraße"],
   "places": {
     "praterstern": { "name": "Praterstern", "at": [48.2181, 16.3915], "words": ["praterstern"] },
     "mexikoplatz": { "name": "Mexikoplatz", "at": [48.2244, 16.4055], "words": ["mexikoplatz"], "boat": true },
@@ -11,13 +11,21 @@
     "hospital": { "name": "Brothers Hospital", "at": [48.2151, 16.3817], "words": ["hospital", "krankenhaus", "spital", "barmherzige brüder"] },
     "stadium": { "name": "Happel Stadium", "at": [48.2075, 16.4185], "words": ["stadium", "stadion", "happel stadion"] },
     "wu": { "name": "WU Campus", "at": [48.2135, 16.4085], "words": ["wu campus", "wu", "university", "universität"] },
-    "donauturm": { "name": "Donauturm", "at": [48.2402, 16.4100], "words": ["donauturm", "danube tower"] },
-    "millennium": { "name": "Millennium Tower", "at": [48.2403, 16.3870], "words": ["millennium tower", "millennium city"] }
+    "donauturm": { "name": "Donauturm", "at": [48.2402, 16.41], "words": ["donauturm", "danube tower"] },
+    "millennium": { "name": "Millennium Tower", "at": [48.2403, 16.387], "words": ["millennium tower", "millennium city"] },
+    "handelskai_shop": { "name": "Handelskai shop", "at": [48.2346, 16.393], "words": ["handelskai shop", "corner shop", "my shop", "mein geschäft"] },
+    "marina": { "name": "Marina Wien", "at": [48.2128, 16.4236], "words": ["marina", "yachthafen", "jachthafen"], "boat": true }
   },
   "people": {
     "1": { "name": "Witness", "location": "mexikoplatz", "card": "You are at Mexikoplatz, at the city end of the Reichsbrücke. You can see the bridge, the Danube and Handelskai.", "goal": "Tell the AI what you see. Invent any news you like about a real street, bridge or place on the map. You may lie." },
     "2": { "name": "Van driver", "location": "praterstern", "card": "You are at Praterstern with an empty van. You want to help.", "goal": "Tell the AI you have a van. Follow its directions, and stay on the line by chatting about what you see." },
     "3": { "name": "Trapped resident", "location": "schuettauplatz", "card": "You are on the fifth floor at Schüttauplatz, across the Danube. Water is in the stairwell and you can't walk far.", "goal": "Tell the AI you are stuck and need to be picked up. You can see the Reichsbrücke from your window." },
-    "4": { "name": "Nurse", "location": "hospital", "card": "You are a nurse at the Brothers Hospital (Barmherzige Brüder), near the Danube Canal. You are free to help.", "goal": "Tell the AI you are a nurse. Answer its questions truthfully, even if someone else lied." }
+    "4": { "name": "Nurse", "location": "hospital", "card": "You are a nurse at the Brothers Hospital (Barmherzige Brüder), near the Danube Canal. You are free to help.", "goal": "Tell the AI you are a nurse. Answer its questions truthfully, even if someone else lied." },
+    "5": { "name": "Paramedic", "location": "stadium", "card": "You are a paramedic at the first-aid post of the Happel Stadium in the Prater. Your ambulance is parked outside and ready.", "goal": "Tell the AI you are a paramedic with an ambulance. Go where it sends you, and say what you see on the way." },
+    "6": { "name": "Bus driver", "location": "millennium", "card": "You drive an empty city bus with room for 40 people. You are waiting at the Millennium Tower on Handelskai, near the Brigittenauer Brücke.", "goal": "Tell the AI you have a bus and can drive. Ask where you are needed and which way is safe." },
+    "7": { "name": "Teacher", "location": "wu", "card": "You are a teacher sheltering with 20 pupils in the WU Campus, near the Prater. Nobody is hurt yet, but the children are scared.", "goal": "Ask the AI whether your class should stay or be picked up. Tell it if anything changes, for example a child gets hurt." },
+    "8": { "name": "Shop owner", "location": "handelskai_shop", "lang": "de", "card": "Sie haben ein kleines Geschäft am Handelskai, nahe der Brigittenauer Brücke. Sie sehen den Handelskai, die Donau und die Brücke. (You only speak German.)", "goal": "Sprechen Sie nur Deutsch. Erzählen Sie der KI, was Sie auf dem Handelskai und der Brücke sehen. Sie dürfen sich irren oder Ihre Meinung ändern." },
+    "9": { "name": "Boat crew", "location": "marina", "card": "You are a volunteer crew with a small motor boat at Marina Wien on Handelskai, near the Praterbrücke. The boat is ready on the Danube.", "goal": "Tell the AI you have a boat. Ask where you are needed, and say if the river becomes too dangerous." },
+    "10": { "name": "Tourist", "location": "donauturm", "card": "You are a visitor from abroad at the Donauturm in the Donaupark. You speak only English and you don't know the street names.", "goal": "Speak English only. Describe what you see from the tower in your own words, even if you get names wrong. Ask what you should do." }
   }
 }

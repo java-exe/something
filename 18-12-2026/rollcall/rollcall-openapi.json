@@ -1,0 +1,53 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ROLLCALL",
+    "version": "1.0.0",
+    "description": "Exercise only. Pass on what each caller says; get the news to tell them. Replace the server address with your tunnel address. The call key goes in the key query parameter or an x-rollcall-key header."
+  },
+  "servers": [{ "url": "https://YOUR-TUNNEL.trycloudflare.com" }],
+  "paths": {
+    "/turn": {
+      "post": {
+        "operationId": "rollcall_turn",
+        "summary": "Call on every caller turn. If has_news is true, say the 'say' text first.",
+        "parameters": [
+          { "name": "key", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The call key printed by the server." }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["caller"],
+                "properties": {
+                  "caller": { "type": "string", "description": "The caller number the person gave, for example \"2\"." },
+                  "text": { "type": "string", "description": "What the caller just said, in their own words." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "News for this caller, if any.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "has_news": { "type": "boolean" },
+                    "say": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing or invalid caller number." },
+          "401": { "description": "Wrong key." }
+        }
+      }
+    }
+  }
+}

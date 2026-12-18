@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ROLLCALL voice call</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a2129; --line:#2c3640; --text:#f1f4f6; --soft:#9aa7b2; --red:#e5484d; --green:#2fb26b; --blue:#3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:18px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  header b { font-size:20px; letter-spacing:.5px; }
+  .badge { background:var(--red); color:#fff; font-weight:800; font-size:13px; padding:3px 8px; border-radius:6px; letter-spacing:.5px; }
+  main { flex:1; padding:16px; display:flex; flex-direction:column; gap:14px; max-width:560px; width:100%; margin:0 auto; }
+  .note { color:var(--soft); font-size:15px; }
+  select, button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  select { width:100%; }
+  button.main { background:var(--green); border-color:var(--green); color:#04140b; font-weight:800; font-size:22px; padding:22px; width:100%; }
+  button.stop { background:var(--red); border-color:var(--red); color:#fff; font-weight:800; }
+  button[disabled] { opacity:.5; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  #status { font-size:20px; font-weight:700; min-height:28px; }
+  #video { width:100%; max-height:38vh; object-fit:cover; border-radius:12px; background:#000; display:none; }
+  #lines { display:flex; flex-direction:column; gap:8px; }
+  .line { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .line.ai { border-color:var(--blue); }
+  .line small { display:block; color:var(--soft); font-size:12px; font-weight:700; }
+  footer { color:var(--soft); font-size:13px; padding:10px 16px 18px; text-align:center; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><b>ROLLCALL</b><span class="badge">EXERCISE</span><span class="note" style="margin-left:auto">Mazed Percept-1</span></header>
+<main>
+  <section id="setup">
+    <p>Talk with the ROLLCALL AI by voice. You can also turn on your camera and <b>show</b> it what you see.</p>
+    <label class="note" for="caller">Your caller number</label>
+    <select id="caller"></select>
+    <p class="note" id="roleText"></p>
+    <button class="main" id="start" disabled>Start the call</button>
+    <p class="note">English only. Allow the microphone when asked. <a id="textLink" style="color:var(--soft)" href="#">Use the text/speech phone instead</a></p>
+  </section>
+  <section id="call" hidden>
+    <div id="status">Connecting…</div>
+    <video id="video" autoplay playsinline muted></video>
+    <div class="row">
+      <button id="cam">Camera on</button>
+      <button id="flip" hidden>Switch camera</button>
+      <button id="mic">Mute</button>
+    </div>
+    <button class="stop" id="hang">Hang up</button>
+    <div id="lines"></div>
+  </section>
+</main>
+<footer>AI exercise, not an emergency service. In a real emergency call 112.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.js"
+  integrity="sha384-g+JnYDMRw2v8aUuqGfwPsYxX6Zm+G0OyBebeLZJV60vNdvpbiNvrywpMOVpM5j0b" crossorigin="anonymous"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const KEY = params.get('key') || '';
+const $ = (id) => document.getElementById(id);
+const api = (path) => `${path}${path.includes('?') ? '&' : '?'}key=${encodeURIComponent(KEY)}`;
+let room = null, facing = 'environment', people = [];
+
+$('textLink').href = api('/phone') + (params.get('caller') ? `&caller=${encodeURIComponent(params.get('caller'))}` : '');
+
+function addLine(who, text, ai) {
+  if (!text) return;
+  const d = document.createElement('div');
+  d.className = 'line' + (ai ? ' ai' : '');
+  const s = document.createElement('small'); s.textContent = who;
+  d.append(s, document.createTextNode(text));
+  $('lines').prepend(d);
+  while ($('lines').children.length > 30) $('lines').lastChild.remove();
+}
+function status(text) { $('status').textContent = text; }
+
+async function loadPeople() {
+  try {
+    const r = await fetch(api('/phone/people'));
+    const j = await r.json();
+    people = j.people || [];
+  } catch { people = []; }
+  const sel = $('caller');
+  sel.innerHTML = '';
+  for (const p of people) {
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = `${p.id} · ${p.name}${p.place ? ' · ' + p.place : ''}`;
+    sel.append(o);
+  }
+  const want = params.get('caller');
+  if (want && !people.some((p) => String(p.id) === want)) {
+    const o = document.createElement('option'); o.value = want; o.textContent = `${want} · extra caller`; sel.append(o);
+  }
+  if (want) sel.value = want;
+  showRole();
+  $('start').disabled = !sel.value;
+}
+function showRole() {
+  const p = people.find((x) => String(x.id) === $('caller').value);
+  $('roleText').textContent = p && p.card ? p.card : '';
+}
+$('caller').addEventListener('change', showRole);
+
+async function start() {
+  if (!window.LivekitClient) { alert('Could not load the call software. Check the internet connection, or use the text phone.'); return; }
+  const caller = $('caller').value;
+  $('start').disabled = true;
+  let join;
+  try {
+    const r = await fetch(api(`/phone/livekit?caller=${encodeURIComponent(caller)}`));
+    join = await r.json();
+  } catch { join = null; }
+  if (!join || !join.ready) {
+    $('start').disabled = false;
+    alert(join && join.error ? join.error : 'Voice calls are not set up on the server yet. Use the text phone for now.');
+    return;
+  }
+  $('setup').hidden = true; $('call').hidden = false;
+  status('Connecting…');
+  const { Room, RoomEvent, Track } = LivekitClient;
+  room = new Room({ adaptiveStream: true, dynacast: true });
+
+  room.on(RoomEvent.TrackSubscribed, (track) => {
+    if (track.kind === Track.Kind.Audio) {
+      const el = track.attach(); el.autoplay = true; document.body.append(el);
+    }
+  });
+  room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()));
+  room.on(RoomEvent.ParticipantConnected, (p) => { if (p.isAgent || /percept|agent/i.test(p.identity)) status('ROLLCALL AI is on the line'); });
+  room.on(RoomEvent.Disconnected, () => { status('Call ended'); $('hang').textContent = 'Back'; });
+  room.on(RoomEvent.AudioPlaybackStatusChanged, () => { if (!room.canPlaybackAudio) status('Tap anywhere to hear the AI'); });
+  document.body.addEventListener('click', () => room && room.startAudio(), { passive: true });
+
+  // Live captions of both sides, if the agent publishes them.
+  try {
+    room.registerTextStreamHandler('lk.transcription', async (reader, info) => {
+      const text = await reader.readAll();
+      const mine = info.identity === room.localParticipant.identity;
+      if (reader.info && reader.info.attributes && reader.info.attributes['lk.transcription_final'] === 'false') return;
+      addLine(mine ? 'You' : 'ROLLCALL AI', text, !mine);
+    });
+  } catch {}
+
+  try {
+    await room.connect(join.url, join.token);
+    await room.startAudio();
+    await room.localParticipant.setMicrophoneEnabled(true);
+    const agentHere = [...room.remoteParticipants.values()].some((p) => p.isAgent);
+    status(agentHere ? 'ROLLCALL AI is on the line' : 'Waiting for the ROLLCALL AI…');
+  } catch (e) {
+    status('Could not connect: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function setCamera(on) {
+  if (!room) return;
+  try {
+    await room.localParticipant.setCameraEnabled(on, { facingMode: facing });
+    const pub = room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+    if (on && pub && pub.track) { pub.track.attach($('video')); $('video').style.display = 'block'; }
+    else { $('video').style.display = 'none'; }
+    $('cam').textContent = on ? 'Camera off' : 'Camera on';
+    $('flip').hidden = !on;
+  } catch (e) { alert('Camera not available: ' + (e && e.message ? e.message : e)); }
+}
+$('cam').addEventListener('click', () => setCamera(!room?.localParticipant.isCameraEnabled));
+$('flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; await setCamera(false); await setCamera(true); });
+$('mic').addEventListener('click', async () => {
+  const on = !room.localParticipant.isMicrophoneEnabled;
+  await room.localParticipant.setMicrophoneEnabled(on);
+  $('mic').textContent = on ? 'Mute' : 'Unmute';
+});
+$('hang').addEventListener('click', async () => {
+  if (room) { await room.disconnect(); room = null; }
+  $('call').hidden = true; $('setup').hidden = false; $('start').disabled = false; $('lines').innerHTML = '';
+  $('hang').textContent = 'Hang up'; $('video').style.display = 'none';
+});
+$('start').addEventListener('click', start);
+loadPeople();
+</script>
+</body>
+</html>
