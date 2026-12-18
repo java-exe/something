@@ -1,0 +1,16 @@
+{
+ "audio": {
+  "witness": { "file": "<recordings>/speech/caller1.wav", "at": 37.0 },
+  "resident": { "file": "<recordings>/speech/caller3.wav", "at": 73.0 },
+  "driver": { "file": "<recordings>/rec1/ai_2_agent-AJ_2iLyqzLsz2Jo.wav", "at": 10.22 }
+ },
+ "covers": [[972, 522, 615, 378, 0, 50.05], [972, 638, 615, 262, 50.05, 999]],
+ "chapters": [
+  { "from": 30.0, "to": 34.5, "card": "ROLLCALL\nOne AI on many phone calls at once.\nRecorded live: three people on three separate Mazed Percept-1 calls.\nNothing below is scripted or pressed." },
+  { "from": 36.6, "to": 46.6, "audio": "witness", "banner": "1 · A witness (call 1, at Mexikoplatz) tells the AI that the Reichsbrücke is gone", "caption": "Witness: \"Uh, hi. The big bridge near Mexikoplatz, the Reichs bridge, it's gone. It just fell into the river, there's cars in the water!\"", "ring": [456, 510, "Witness"] },
+  { "from": 49.6, "to": 66.4, "audio": "driver", "banner": "2 · ROLLCALL marks the bridge closed, reroutes the van and tells only the people affected. The van driver (call 2) hears this, unprompted:", "caption": "AI to the van driver: \"Unconfirmed report: the Reichsbrücke has collapsed into the river with cars in the water. Please take Lassallestraße, then Handelskai, then Brigittenauer Brücke… about 17 minutes.\"", "ring": [520, 460, "Closed"] },
+  { "from": 72.6, "to": 80.6, "audio": "resident", "banner": "3 · The resident (call 3, Schüttauplatz) looks at the same bridge and disagrees", "caption": "Resident: \"Um, actually, I'm looking at the Reichs bridge from my window right now, and honestly, it looks totally fine to me.\"", "ring": [656, 490, "Resident"] },
+  { "from": 86.3, "to": 97.8, "audio": "driver", "banner": "4 · ROLLCALL doesn't pick a side: the report is now Disputed, the driver is warned, and a person on this screen decides", "caption": "AI to the van driver: \"People disagree about the report that the Reichsbrücke has collapsed. Please avoid Reichsbrücke until we know more.\"", "ring": [1060, 320, "Disputed"] },
+  { "from": 98.0, "to": 102.5, "card": "Many calls. One shared memory.\nEvery claim cross-checked. Every rescue approved by a person.\nROLLCALL · Grok Build Hackathon Vienna · 18 December 2026" }
+ ]
+}

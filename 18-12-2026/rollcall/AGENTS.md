@@ -19,7 +19,7 @@ ROLLCALL is one AI on many phone calls at once. Each caller's sentence goes to `
 | `simulate.mjs`, `proof.mjs` | Tests and the proof score |
 
 ## Commands
-- `node simulate.mjs`: must stay at least Vienna 57/57 + 56/57, Festival 16/16 + 16/16, town 50/50 + 47/50.
+- `node simulate.mjs`: must stay at least Vienna 67/67 + 66/67, Festival 16/16 + 16/16, town 50/50 + 47/50.
 - `node proof.mjs --offline`: messy-speech score without AI. `node proof.mjs`: with Grok if `XAI_API_KEY` is set.
 - `node qr.mjs --test`: QR self-test.
 - Run a test server on another port: `PORT=8799 node server.mjs`. Port 8788 is the live demo; never stop or restart it.

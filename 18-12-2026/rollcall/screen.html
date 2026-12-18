@@ -29,6 +29,7 @@ svg{display:block;width:100%;height:auto}
 #pulse .wire{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:wire 1s ease-out forwards,fade .8s 4.5s forwards}
 #pulse .ring{fill:none;animation:ring 1.3s ease-out .9s 2 both}#pulse text{animation:fade .8s 4.5s forwards}
 @keyframes wire{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:0}}@keyframes ring{from{r:12px;opacity:1}to{r:80px;opacity:0}}
+#real{margin:0;padding:6px 24px;background:#fbeaea;color:#8c1d18;font-size:15px}
 #note{padding:8px 24px;background:var(--warnbg);color:var(--warn)}#note:empty{display:none}
 details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 @media(max-width:980px){main{grid-template-columns:1fr;padding:14px}}
@@ -57,19 +58,31 @@ details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-w
 #replay li.tell::before{content:"→";color:var(--go)}#replay li.ask::before{content:"?";color:var(--warn)}
 #replay li .why{display:block;color:var(--soft);font-size:14px}
 #replay li b{font-weight:600}
+#now{margin:12px 24px 0;padding:14px 18px;background:#10233a;color:#fff;border-radius:10px}
+#now .k{display:inline-block;background:#f2b544;color:#10233a;font-weight:800;font-size:14px;letter-spacing:.06em;border-radius:5px;padding:1px 8px;margin-right:10px;vertical-align:3px}
+#nowSaid{font-size:22px;font-weight:600}#nowDid{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px;font-size:18px}
+#nowDid b{color:#f2b544}#nowDid .quiet{color:#b9c8d6}
+#mapTitle{font-size:19px;margin:0 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:15px;color:var(--soft)}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:26px;height:0;border-top:5px solid}.legend .dot{width:16px;height:16px;border:0;border-radius:50%;background:#b3261e}
+header .quiet{font-size:14px;padding:4px 10px;color:var(--soft)}
 @media(max-width:600px){#replay ul{margin-left:0}#replay .head{grid-template-columns:64px minmax(0,1fr)}}
 </style>
 <header>
   <h1>ROLLCALL</h1><span id="ex">EXERCISE</span><a id="proof" hidden target="_blank" rel="noopener noreferrer"></a><p id="stats">Connecting…</p>
-  <button id="showJoin">Join codes</button>
-  <button id="preset" class="main" title="Starts a fresh exercise: a van is already on its way to a trapped resident">New exercise</button>
-  <button id="gaps">Ask about silent places</button>
-  <button id="reset">Clear everything</button>
+  <button id="story" class="main" title="Starts a fresh exercise and plays three scheduled callers on real voice calls (about 2 minutes). Join with your own phones at any time.">▶ Play story</button>
+  <button id="preset" title="Starts a fresh exercise without the scheduled callers">New exercise</button>
+  <button id="showJoin" class="quiet">Join codes</button>
+  <button id="gaps" class="quiet">Ask about silent places</button>
+  <button id="reset" class="quiet">Clear everything</button>
 </header>
+<p id="real">Exercise only. Nothing here is a real emergency. In a real emergency, call <b>112</b>.</p>
 <div id="note" role="status"></div>
+<div id="now" aria-live="polite"><span class="k">WHAT JUST HAPPENED</span><span id="nowSaid">Press ▶ Play story, or call in with a phone.</span><div id="nowDid"></div></div>
 <main>
   <div class="col">
-    <section aria-label="Map"><div class="mapwrap"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg><svg id="pulse" viewBox="0 0 1000 580" aria-hidden="true"></svg></div></section>
+    <section aria-label="Map"><h2 id="mapTitle"></h2><div class="mapwrap"><svg id="map" viewBox="0 0 1000 580" role="img" aria-label="Exercise map"></svg><svg id="pulse" viewBox="0 0 1000 580" aria-hidden="true"></svg></div>
+      <div class="legend"><span><i class="dot"></i>Reported danger</span><span><i style="border-color:#b3261e;border-top-style:dashed"></i>Closed</span><span><i style="border-color:#0b6b4f"></i>Helper's route</span><span><i style="border-color:#c4501a"></i>Told</span><span><i style="border-color:#1d6fa8"></i>Asked to check</span><span><b style="color:#1d5d86">Blue names</b>&nbsp;= callers, where they are</span></div></section>
     <section><h2>Replay: who said what, what the AI understood, who was told and why</h2><div id="replay"></div></section>
   </div>
   <div class="col">
@@ -77,7 +90,7 @@ details{margin:0 24px 24px;color:var(--soft)}pre{white-space:pre-wrap;overflow-w
     <section><h2>Reports</h2><div id="facts"></div></section>
     <section><h2>Rescues</h2><div id="tasks"></div></section>
     <section id="backbox" hidden><h2>Call these people back</h2><div id="back"></div></section>
-    <section id="join"><h2>Join the exercise with your phone</h2><div id="joinWarn"></div><div class="qrs" id="qrs"><p class="empty">Making QR codes…</p></div>
+    <section id="join" hidden><h2>Join the exercise with your phone</h2><div id="joinWarn"></div><div class="qrs" id="qrs"><p class="empty">Making QR codes…</p></div>
       <div id="joinBase"><label for="baseInput">Phone address</label><input id="baseInput" spellcheck="false" placeholder="https://…trycloudflare.com"></div></section>
   </div>
 </main>
@@ -158,12 +171,60 @@ function drawCity() {
   $('map').replaceChildren(...out);
 }
 
+// The concert map's background: stands with numbered seat blocks, track, pitch, stage, screens, outside streets.
+// A sector with an open report turns red. Drawing only: routes come from world-stadium.json.
+function stadiumDecor(danger) {
+  const cx = 500, cy = 290, at = (rx, ry, deg) => [cx + rx * Math.cos(deg * Math.PI / 180), cy + ry * Math.sin(deg * Math.PI / 180)];
+  const wedge = (r1, r2, a1, a2) => { const [x1, y1] = at(r1[0], r1[1], a1), [x2, y2] = at(r1[0], r1[1], a2), [x3, y3] = at(r2[0], r2[1], a2), [x4, y4] = at(r2[0], r2[1], a1);
+    return `M${x1} ${y1} A${r1[0]} ${r1[1]} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r2[0]} ${r2[1]} 0 0 0 ${x4} ${y4}Z`; };
+  const inner = [300, 172], mid = [372, 220], outer = [446, 266];
+  const sectors = [['sectorA', 'A', 212, 328, '#dbe7f3'], ['sectorB', 'B', 328, 392, '#e6e0f1'], ['sectorC', 'C', 32, 148, '#f3e6d6']];
+  const out = [
+    sv('text', { x: 985, y: 30, 'text-anchor': 'end', 'font-size': 15, fill: '#5a6876' }, 'N ↑'),
+    sv('path', { d: 'M560 575 C700 560 860 560 1000 548', fill: 'none', stroke: '#fff', 'stroke-width': 14 }),
+    sv('text', { x: 640, y: 572, 'font-size': 13, fill: '#5a6876', 'font-style': 'italic' }, 'Meiereistraße'),
+    sv('text', { x: 18, y: 22, 'font-size': 13, fill: '#5a6876', 'font-style': 'italic' }, 'Prater park'),
+    sv('ellipse', { cx, cy, rx: 452, ry: 272, fill: '#c9d2da', stroke: '#9fb0be', 'stroke-width': 2 }),
+    // behind the stage: closed for concerts
+    sv('path', { d: wedge(inner, outer, 148, 212), fill: '#e3e6e9', stroke: '#c9d2da' }),
+  ];
+  const [bx, by] = at(372, 220, 180);
+  out.push(sv('text', { x: bx + 10, y: by - 70, 'font-size': 12, fill: '#7b8894', transform: `rotate(-90 ${bx + 10} ${by - 70})`, 'text-anchor': 'middle' }, 'closed behind the stage'));
+  for (const [id, letter, a1, a2, fill] of sectors) {
+    const hot = danger.has(id);
+    out.push(sv('path', { d: wedge(inner, outer, a1, a2), fill: hot ? '#f4c7c3' : fill, stroke: hot ? '#b3261e' : '#9fb0be', 'stroke-width': hot ? 3 : 1.5 }));
+    const n = 5, step = (a2 - a1) / n;
+    for (let i = 0; i < n; i++) {
+      const s1 = a1 + i * step, s2 = s1 + step;
+      for (const [r1, r2, tier] of [[inner, mid, 0], [mid, outer, 1]]) {
+        out.push(sv('path', { d: wedge(r1, r2, s1 + 0.6, s2 - 0.6), fill: 'none', stroke: hot ? '#d77b74' : '#b2bfca', 'stroke-width': 1 }));
+        const [tx, ty] = at((r1[0] + r2[0]) / 2, (r1[1] + r2[1]) / 2, (s1 + s2) / 2);
+        out.push(sv('text', { x: tx, y: ty + 4, 'text-anchor': 'middle', 'font-size': 11, fill: hot ? '#8c1d18' : '#6b7a87' }, `${letter}${i + 1 + tier * n}`));
+      }
+    }
+  }
+  out.push(
+    sv('text', { x: 500, y: 214, 'text-anchor': 'middle', 'font-size': 11, fill: '#6b7a87' }, 'lower tier: blocks 1–5 · upper tier: 6–10'),
+    sv('ellipse', { cx, cy, rx: 292, ry: 166, fill: '#d9a184', stroke: '#fff', 'stroke-width': 2 }), // running track
+    sv('ellipse', { cx, cy, rx: 275, ry: 150, fill: '#bfe0b0', stroke: '#fff', 'stroke-width': 3 }),
+    sv('rect', { x: 245, y: 220, width: 360, height: 140, rx: 10, fill: '#cfe8c2', stroke: '#a9cf98', 'stroke-dasharray': '6 6' }), // standing area
+    sv('text', { x: 520, y: 352, 'text-anchor': 'middle', 'font-size': 12, fill: '#4f7a45' }, 'standing area'),
+    sv('path', { d: 'M232 222 Q252 290 232 358', fill: 'none', stroke: '#5a6876', 'stroke-width': 3 }), // front barrier
+    sv('rect', { x: 130, y: 225, width: 92, height: 130, rx: 6, fill: '#2b3a48' }),
+    sv('rect', { x: 140, y: 205, width: 60, height: 12, fill: '#4a6a8a' }), sv('rect', { x: 140, y: 363, width: 60, height: 12, fill: '#4a6a8a' }),
+    sv('text', { x: 170, y: 200, 'text-anchor': 'middle', 'font-size': 11, fill: '#3d4d5b' }, 'LED screen'),
+    sv('text', { x: 170, y: 389, 'text-anchor': 'middle', 'font-size': 11, fill: '#3d4d5b' }, 'LED screen'),
+  );
+  return out;
+}
+
 function drawMap() {
   if (world.kind === 'city') return drawCity();
   const m = $('map'), P = world.places;
-  const out = [sv('rect', { x: 0, y: 0, width: 1000, height: 580, rx: 8, fill: '#e9efe6' }),
+  const stadium = Boolean(P.pitch); // the concert map: a stadium bowl instead of a river
+  const out = [sv('rect', { x: 0, y: 0, width: 1000, height: 580, rx: 8, fill: '#e9efe6' }), ...(stadium ? stadiumDecor(new Set(state.facts.filter((f) => ACTIVE.includes(f.status)).map((f) => f.target))) : [
     sv('path', { d: 'M0 335 C180 285 300 350 480 320 S800 350 1000 305', fill: 'none', stroke: '#bcdcef', 'stroke-width': 68 }),
-    sv('text', { x: 560, y: 335, 'font-size': 18, fill: '#2b6486', 'font-style': 'italic' }, 'River')];
+    sv('text', { x: 560, y: 335, 'font-size': 18, fill: '#2b6486', 'font-style': 'italic' }, 'River')])];
   const active = state.facts.filter((f) => ACTIVE.includes(f.status));
   const routes = state.tasks.filter((t) => t.status === 'approved' && t.route);
   const path = (l) => points(l).map((p, i) => (i ? 'L' : 'M') + p.join(' ')).join(' ');
@@ -178,20 +239,22 @@ function drawMap() {
     const a = P[state.people[t.helper].location], b = P[t.to];
     out.push(sv('path', { d: `M${a.x - 26} ${a.y} C${a.x - 90} ${a.y - 90} ${b.x - 90} ${b.y + 90} ${b.x - 26} ${b.y}`, fill: 'none', stroke: '#0b6b4f', 'stroke-width': 8, 'stroke-dasharray': '16 12' }));
   }
-  const tag = { bridge: [352, 325, 'start'], riverroad: [512, 478, 'middle'], northroad: [888, 385, 'end'], hillstreet: [700, 98, 'middle'], schoollane: [462, 186, 'start'], stationstreet: [222, 448, 'middle'] };
+  const known = { bridge: [352, 325, 'start'], riverroad: [512, 478, 'middle'], northroad: [888, 385, 'end'], hillstreet: [700, 98, 'middle'], schoollane: [462, 186, 'start'], stationstreet: [222, 448, 'middle'] };
+  const middle = (l) => { const p = points(l), a = p[Math.floor((p.length - 1) / 2)], b = p[Math.ceil((p.length - 1) / 2)] ?? a; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 8, 'middle']; };
+  const tag = Object.fromEntries(Object.entries(world.links).map(([id, l]) => [id, known[id] ?? middle(l)]));
   for (const [id, [x, y, a]] of Object.entries(tag)) {
     const closed = active.some((f) => f.target === id);
-    out.push(sv('text', { x, y, 'text-anchor': a, 'font-size': 18, 'font-weight': closed ? 700 : 400, fill: closed ? '#b3261e' : '#3d4d5b', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, world.links[id].name));
+    out.push(sv('text', { x, y, 'text-anchor': a, 'font-size': known[id] ? 18 : 14, 'font-weight': closed ? 700 : 400, fill: closed ? '#b3261e' : '#3d4d5b', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, world.links[id].name));
   }
   for (const [id, p] of Object.entries(P)) {
     const danger = active.some((f) => f.target === id);
     out.push(sv('circle', { cx: p.x, cy: p.y, r: 21, fill: danger ? '#b3261e' : '#16222e', stroke: '#fff', 'stroke-width': 4 }));
     if (danger) out.push(sv('text', { x: p.x, y: p.y + 8, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: '#fff' }, '!'));
-    const up = p.y < 300;
-    out.push(sv('text', { x: p.x, y: up ? p.y - 32 : p.y + 46, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 600, fill: '#16222e', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, p.name));
+    const bottom = p.y > 520, up = p.y < 300 || bottom, top = p.y < 130, right = p.x > 880, left = p.x < 120, lx = right ? p.x + 24 : left ? p.x - 24 : p.x, anchor = right ? 'end' : left ? 'start' : 'middle';
+    out.push(sv('text', { x: lx, y: up ? p.y - 32 : p.y + 46, 'text-anchor': anchor, 'font-size': 21, 'font-weight': 600, fill: '#16222e', stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, p.name));
     const here = Object.values(state.people).filter((x) => x.location === id);
     const text = here.length > 2 ? `${here.length} people` : here.map((x) => x.name).join(', ');
-    if (text) out.push(sv('text', { x: p.x, y: up ? p.y - 57 : p.y + 70, 'text-anchor': 'middle', 'font-size': 17, fill: '#1d5d86', 'font-weight': 600, stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, text));
+    if (text) out.push(sv('text', { x: lx, y: top ? p.y + 46 : up ? p.y - 57 : p.y + 70, 'text-anchor': anchor, 'font-size': 17, fill: '#1d5d86', 'font-weight': 600, stroke: '#e9efe6', 'stroke-width': 5, 'paint-order': 'stroke' }, text));
   }
   m.replaceChildren(...out);
 }
@@ -251,7 +314,7 @@ function render() {
   drawMap();
 
   fill('approve', s.tasks.filter((t) => t.status === 'proposed').map((t) => {
-    const d = el('div', 'item'); d.append(el('div', '', `${name(t.helper)} ${t.need === 'medical' ? 'gives medical help to' : 'picks up'} ${name(t.person)} at ${targetName(t.to)}, about ${t.route.minutes} minutes`));
+    const d = el('div', 'item'); d.append(el('div', '', `${name(t.helper)} ${t.need === 'medical' ? 'gives medical help to' : t.need === 'security' ? 'goes to' : 'picks up'} ${name(t.person)} at ${targetName(t.to)}, about ${t.route.minutes} minutes`));
     const r = el('div', 'row'); r.append(button('Approve', '/approve', t.id, 'main'), button('Reject', '/reject', t.id)); d.append(r); return d;
   }), 'Nothing to approve.');
 
@@ -260,7 +323,7 @@ function render() {
     d.append(el('span', 'tag ' + f.status, LABEL[f.status]), el('div', '', f.summary));
     const yes = v.filter((x) => x[1] === 'bad').map((x) => name(x[0])), no = v.filter((x) => x[1] === 'ok').map((x) => name(x[0]));
     d.append(el('div', 'soft', [targetName(f.target), yes.length && 'says yes: ' + yes.join(', '), no.length && 'says no: ' + no.join(', ')].filter(Boolean).join(' · ')));
-    if (ACTIVE.includes(f.status) && !f.override) { const r = el('div', 'row'); r.append(button('Confirm', '/confirm', f.id), button('Mark as wrong', '/false', f.id)); d.append(r); }
+    if (ACTIVE.includes(f.status) && !f.override) { const r = el('div', 'row'); r.append(button('Confirm', '/confirm', f.id), button('Mark as wrong', '/false', f.id), button('Tell everyone', '/everyone', f.id)); d.append(r); }
     return d;
   }), 'No reports yet.');
 
@@ -271,6 +334,8 @@ function render() {
   }), 'No rescues under way.');
 
   renderReplay(name);
+  renderNow(name);
+  $('mapTitle').textContent = world.town ? `${world.town}` : '';
 
   const late = [...new Set(s.messages.filter((m) => !m.deliveredAt && s.now - m.queuedAt > 20000).map((m) => m.to))];
   $('backbox').hidden = !late.length;
@@ -312,7 +377,7 @@ function renderReplay(name) {
   fill('replay', list.map(({ g, head }) => {
     const d = el('div', 'step'), h = el('div', 'head');
     const words = el('div', 'said', head.type === 'said' ? `${name(head.from)} said “${head.text}”` : `Screen: ${head.text}`);
-    if (head.type === 'said') words.append(el('span', 'via', ({ phone: 'browser phone', percept: 'Mazed Percept-1 call', mcp: 'MCP call' })[head.via] || 'phone call'));
+    if (head.type === 'said') words.append(el('span', 'via', ({ phone: 'browser phone', percept: 'Mazed Percept-1 call', mcp: 'MCP call', replay: 'story replay, no voice' })[head.via] || 'phone call'));
     h.append(el('time', '', clock(head.at)), words);
     d.append(h);
     const ul = el('ul');
@@ -332,6 +397,33 @@ function renderReplay(name) {
     if (ul.childNodes.length) d.append(ul);
     return d;
   }), 'Waiting for the first call.');
+}
+
+// ---- "What just happened": the newest sentence in plain words, and who it reached ----
+function renderNow(name) {
+  const heads = state.log.filter((l) => l.turn != null && (l.type === 'said' || l.type === 'screen'));
+  const head = heads.sort((a, b) => b.at - a.at || b.turn - a.turn)[0];
+  if (!head) return;
+  const g = state.log.filter((l) => l.turn === head.turn);
+  const short = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+  $('nowSaid').textContent = head.type === 'said' ? `${name(head.from)}: “${short(head.text, 140)}”` : `On the screen: ${head.text}`;
+  const uniq = (xs) => [...new Set(xs)];
+  const told = uniq(g.filter((l) => l.type === 'queue' && l.kind !== 'question').map((l) => l.to));
+  const asked = uniq(g.filter((l) => l.type === 'queue' && l.kind === 'question').map((l) => l.to));
+  const moved = uniq(g.filter((l) => l.type === 'queue' && /Change of plan/.test(l.said || l.text)).map((l) => l.to));
+  const fact = g.filter((l) => l.type === 'fact').at(-1);
+  const parts = [];
+  if (fact) parts.push(['Report', `${fact.text.match(/\((\w+)\)$/)?.[1] ?? ''}`.replace(/^\w/, (c) => c.toUpperCase())]);
+  if (moved.length) parts.push(['Rerouted', moved.map(name).join(', ')]);
+  if (told.length) parts.push(['Told', told.map(name).join(', ')]);
+  if (asked.length) parts.push(['Asked to check', asked.map(name).join(', ')]);
+  const waiting = state.tasks.filter((t) => t.status === 'proposed');
+  if (waiting.length) parts.push(['Waiting for a person to approve', waiting.map((t) => name(t.helper)).join(', ')]);
+  const reached = new Set([...told, ...asked, head.from].filter(Boolean)), others = Object.keys(state.people).filter((id) => !reached.has(id)).length;
+  const nodes = parts.map(([k, v]) => { const sp = el('span'); sp.append(el('b', '', k + ': '), document.createTextNode(v)); return sp; });
+  if ((told.length || asked.length) && others) nodes.push(el('span', 'quiet', `${others} other ${others === 1 ? 'caller was' : 'callers were'} not disturbed: it doesn't concern them.`));
+  if (!nodes.length && head.type === 'said') { const u = g.find((l) => l.type === 'understood'); nodes.push(el('span', 'quiet', u ? 'AI understood: ' + short(u.text, 160) : 'The AI is working this out…')); }
+  $('nowDid').replaceChildren(...nodes);
 }
 
 // ---- join panel: QR codes with the call key only ----
@@ -398,6 +490,7 @@ async function tick(force) {
   catch (e) { $('stats').textContent = e.message === '401' ? 'Wrong key. Open the link the server printed.' : 'Lost connection to the server.'; }
 }
 $('preset').onclick = async () => { await post('/preset'); tick(true); };
+$('story').onclick = async () => { const b = $('story'); b.disabled = true; const r = await post('/story'); if (r?.error) alert(r.error); if (r?.replay) $('nowSaid').textContent = 'Story replay started (no voice keys in .env, so the three callers are played as text). First caller in 12 s.'; tick(true); setTimeout(() => { b.disabled = false; }, 150000); };
 $('gaps').onclick = async () => { await post('/gaps'); tick(true); };
 $('reset').onclick = async () => { await post('/reset'); tick(true); };
 tick(); setInterval(tick, 700);

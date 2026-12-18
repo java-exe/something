@@ -5,6 +5,7 @@
 import http from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { createEngine } from './engine.mjs';
 import { createBrain, applyChanges, interpret } from './brain.mjs';
 import { cleanFacts, factsToChanges } from './facts.mjs';
@@ -202,11 +203,53 @@ const actions = {
   '/confirm': (b) => engine.override(b.id, 'confirmed'),
   '/false': (b) => engine.override(b.id, 'false'),
   '/gaps': () => ({ asked: engine.askAboutGaps() }),
+  '/everyone': (b) => engine.tellEveryone(b.id),
+  '/story': () => playStory(),
   '/reset': () => { engine = createEngine(world); thinking = new Map(); requests = []; turns = new Map(); epoch++; return true; },
   '/preset': () => { engine = createEngine(world); thinking = new Map(); turns = new Map(); epoch++; engine.presetRescue(); return true; },
 };
 const ACTION_LABEL = { '/approve': 'Approved on the screen', '/reject': 'Rejected on the screen', '/confirm': 'Marked as confirmed on the screen',
-  '/false': 'Marked as wrong on the screen', '/gaps': 'Asked about silent places', '/preset': 'New exercise: the van is already on its way' };
+  '/false': 'Marked as wrong on the screen', '/gaps': 'Asked about silent places', '/everyone': 'Told everyone on the screen', '/story': 'Story started: three scheduled callers',
+  '/preset': world.preset ? 'New exercise: staff on duty, nothing has happened yet' : `New exercise: the ${String(world.people?.['2']?.name ?? 'driver').toLowerCase()} is already on the way` };
+
+// "Play story" on the screen: three scheduled callers with recorded voices join real Percept-1 calls (voice-tests/run-story.ps1).
+// Without voice keys (e.g. a fresh clone of the repo), the same three callers are replayed as text: same decisions, no voices.
+const STORIES = {
+  stadium: [
+    [12, '3', "Someone right next to me just collapsed! He's not moving, I think he's unconscious. We're on the pitch, close to the stage.", { what: 'A person collapsed and is unconscious on the pitch', needs: 'medical', my_location: 'Pitch', sure: true }],
+    [40, '5', "There's a guy here in Sector C, row 20, and he's got a knife! People are pushing to get away!", { what: 'A man with a knife in Sector C, row 20, people are pushing to get away', place: 'Sector C', state: 'bad', needs: 'security', my_location: 'Sector C', sure: true }],
+    [80, '6', "I'm in Sector C too, row 35. Honestly, I don't see any knife. I think he was just waving his phone.", { what: 'No knife visible in Sector C, maybe someone waving a phone', place: 'Sector C', state: 'ok', my_location: 'Sector C', sure: true }],
+  ],
+  festival: [
+    [12, '2', "Hi, it's the shuttle driver. I'm at Mexikoplatz, on my way to pick up the guest in the wheelchair at Copa Beach.", { what: 'Shuttle driver at Mexikoplatz on the way to Copa Beach', my_location: 'Shuttle stop', sure: true }],
+    [30, '1', 'The storm just blew a lighting tower onto the Reichsbrücke! The bridge is blocked and people are running everywhere!', { what: 'A lighting tower fell onto the Reichsbrücke and blocks it', place: 'Reichsbrücke', state: 'bad', my_location: 'Main stage', sure: true }],
+    [66, '6', "This is the U-Bahn staff. I'm standing on the Reichsbrücke right now, and it's fine. The cars are moving.", { what: 'Reichsbrücke is fine, cars are moving', place: 'Reichsbrücke', state: 'ok', my_location: 'U1 Donauinsel', sure: true }],
+  ],
+  flood: [
+    [12, '2', "Hi, it's the van driver. I'm at Praterstern, on my way to pick someone up at Schüttauplatz.", { what: 'Van driver at Praterstern on the way to Schüttauplatz', my_location: 'Praterstern', sure: true }],
+    [30, '1', "The big bridge near Mexikoplatz, the Reichsbrücke, it's gone. There are cars in the water!", { what: 'The Reichsbrücke collapsed into the river with cars in the water', place: 'Reichsbrücke', state: 'bad', my_location: 'Mexikoplatz', sure: true }],
+    [66, '3', "Actually, I'm looking at the Reichsbrücke from my window, and it looks totally fine to me.", { what: 'Reichsbrücke looks fine', place: 'Reichsbrücke', state: 'ok', my_location: 'Schüttauplatz', sure: true }],
+  ],
+};
+const storyName = () => (['festival', 'stadium'].includes(process.env.WORLD) ? process.env.WORLD : 'flood');
+let story = null, replayUntil = 0;
+function replayStory() {
+  if (Date.now() < replayUntil) return { error: 'The story is already playing.' };
+  actions['/preset']();
+  const steps = STORIES[storyName()], at = epoch;
+  replayUntil = Date.now() + (steps.at(-1)[0] + 5) * 1000;
+  for (const [sec, caller, text, facts] of steps) setTimeout(() => { if (epoch === at) handleTurn(caller, text, 'replay', cleanFacts(facts)); }, sec * 1000);
+  return { started: true, replay: true };
+}
+function playStory() {
+  if (story && story.exitCode === null) return { error: 'The story is already playing.' };
+  if (process.platform !== 'win32' || !livekitReady(process.env) || !existsSync(new URL('./percept/.venv/Scripts/python.exe', import.meta.url))) return replayStory();
+  const script = new URL('./voice-tests/run-story.ps1', import.meta.url);
+  story = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', decodeURIComponent(script.pathname.slice(1)), '-Fresh', '-Story', storyName()],
+    { cwd: decodeURIComponent(new URL('.', import.meta.url).pathname.slice(1)), stdio: 'ignore', windowsHide: true });
+  story.on('error', () => { story = null; });
+  return { started: true };
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');

@@ -1,9 +1,9 @@
-# ROLLCALL in one command: opens a public tunnel, then starts the server with that address.
+﻿# ROLLCALL in one command: opens a public tunnel, then starts the server with that address.
 # Run:  powershell -ExecutionPolicy Bypass -File start.ps1        (Ctrl+C stops both)
 # The tunnel uses http2 over port 443, because venue Wi-Fi often blocks the default (QUIC/UDP).
-# Options: -Port 8788   -NoTunnel (no cloudflared)   -PublicUrl https://... (a tunnel you opened yourself, e.g. localhost.run)
+# Options: -World festival (concert story) or flood   -Port 8788   -NoTunnel (no cloudflared)   -PublicUrl https://... (a tunnel you opened yourself, e.g. localhost.run)
 
-param([int]$Port = 8788, [switch]$NoTunnel, [string]$PublicUrl = '')
+param([int]$Port = 8788, [switch]$NoTunnel, [string]$PublicUrl = '', [ValidateSet('flood', 'festival', 'stadium')][string]$World = '')
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -54,6 +54,7 @@ if (-not $NoTunnel) {
 
 $keys = Get-Content (Join-Path $here 'keys.json') -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
 $env:PORT = "$Port"
+if ($World) { $env:WORLD = $World }  # festival: the concert on the Donauinsel; flood: the Danube flood
 $env:PUBLIC_URL = $public
 
 Write-Host ''

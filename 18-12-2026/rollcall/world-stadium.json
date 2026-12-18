@@ -1,0 +1,491 @@
+{
+ "town": "Ernst Happel Stadion: concert night (exercise)",
+ "places": {
+  "stage": {
+   "name": "Stage",
+   "x": 175,
+   "y": 290,
+   "words": [
+    "stage",
+    "bühne"
+   ]
+  },
+  "pitch": {
+   "name": "Pitch",
+   "x": 470,
+   "y": 290,
+   "words": [
+    "pitch",
+    "standing area",
+    "the field",
+    "the floor",
+    "innenraum",
+    "rasen"
+   ]
+  },
+  "sectorA": {
+   "name": "Sector A",
+   "x": 470,
+   "y": 90,
+   "words": [
+    "sector a",
+    "section a",
+    "block a",
+    "sektor a",
+    "north stand",
+    "nordtribüne"
+   ]
+  },
+  "sectorB": {
+   "name": "Sector B",
+   "x": 830,
+   "y": 290,
+   "words": [
+    "sector b",
+    "section b",
+    "block b",
+    "sektor b",
+    "east stand",
+    "osttribüne"
+   ]
+  },
+  "sectorC": {
+   "name": "Sector C",
+   "x": 470,
+   "y": 490,
+   "words": [
+    "sector c",
+    "section c",
+    "block c",
+    "sektor c",
+    "south stand",
+    "südtribüne"
+   ]
+  },
+  "firstaid": {
+   "name": "First aid room",
+   "x": 170,
+   "y": 520,
+   "words": [
+    "first aid",
+    "medical room",
+    "erste hilfe",
+    "sanitätsraum"
+   ]
+  },
+  "control": {
+   "name": "Security control room",
+   "x": 170,
+   "y": 60,
+   "words": [
+    "security control",
+    "control room",
+    "security room",
+    "leitstelle"
+   ]
+  },
+  "gatenorth": {
+   "name": "Gate North",
+   "x": 760,
+   "y": 50,
+   "words": [
+    "gate north",
+    "north gate",
+    "tor nord"
+   ]
+  },
+  "gateeast": {
+   "name": "Gate East",
+   "x": 950,
+   "y": 450,
+   "words": [
+    "gate east",
+    "east gate",
+    "tor ost"
+   ]
+  },
+  "golden": {
+   "name": "Golden Circle",
+   "x": 315,
+   "y": 290,
+   "words": [
+    "golden circle",
+    "front standing",
+    "in front of the stage",
+    "front of the stage area"
+   ]
+  },
+  "foh": {
+   "name": "Sound desk",
+   "x": 610,
+   "y": 225,
+   "words": [
+    "sound desk",
+    "mixing desk",
+    "foh",
+    "front of house",
+    "tonpult"
+   ]
+  },
+  "food": {
+   "name": "Food court",
+   "x": 735,
+   "y": 470,
+   "words": [
+    "food court",
+    "food stands",
+    "bar",
+    "beer stand",
+    "imbiss"
+   ]
+  },
+  "toilets": {
+   "name": "Toilets North",
+   "x": 320,
+   "y": 70,
+   "words": [
+    "toilets",
+    "toilet",
+    "restroom",
+    "wc",
+    "klo"
+   ]
+  },
+  "gatesouth": {
+   "name": "Gate South",
+   "x": 330,
+   "y": 552,
+   "words": [
+    "gate south",
+    "south gate",
+    "tor süd"
+   ]
+  },
+  "gatewest": {
+   "name": "Gate West",
+   "x": 45,
+   "y": 175,
+   "words": [
+    "gate west",
+    "west gate",
+    "artist entrance",
+    "tor west"
+   ]
+  },
+  "ambulance": {
+   "name": "Ambulance bay",
+   "x": 45,
+   "y": 450,
+   "words": [
+    "ambulance bay",
+    "ambulances",
+    "rettung"
+   ]
+  },
+  "ubahn": {
+   "name": "U2 Stadion",
+   "x": 930,
+   "y": 548,
+   "words": [
+    "u2",
+    "u-bahn",
+    "ubahn",
+    "stadion station",
+    "subway"
+   ]
+  }
+ },
+ "links": {
+  "northstairs": {
+   "name": "North stairs",
+   "from": "pitch",
+   "to": "sectorA",
+   "minutes": 2,
+   "via": [],
+   "words": [
+    "north stairs"
+   ]
+  },
+  "eaststairs": {
+   "name": "East stairs",
+   "from": "pitch",
+   "to": "sectorB",
+   "minutes": 2,
+   "via": [],
+   "words": [
+    "east stairs"
+   ]
+  },
+  "southstairs": {
+   "name": "South stairs",
+   "from": "pitch",
+   "to": "sectorC",
+   "minutes": 2,
+   "via": [],
+   "words": [
+    "south stairs"
+   ]
+  },
+  "neconcourse": {
+   "name": "North-east concourse",
+   "from": "sectorA",
+   "to": "sectorB",
+   "minutes": 3,
+   "via": [
+    [
+     760,
+     120
+    ]
+   ],
+   "words": [
+    "north-east concourse",
+    "north east concourse"
+   ]
+  },
+  "southconcourse": {
+   "name": "South concourse",
+   "from": "firstaid",
+   "to": "sectorC",
+   "minutes": 2,
+   "via": [],
+   "words": [
+    "south concourse"
+   ]
+  },
+  "backstagesouth": {
+   "name": "Backstage corridor south",
+   "from": "firstaid",
+   "to": "stage",
+   "minutes": 4,
+   "via": [],
+   "words": [
+    "backstage south",
+    "backstage corridor south"
+   ]
+  },
+  "backstagenorth": {
+   "name": "Backstage corridor north",
+   "from": "control",
+   "to": "stage",
+   "minutes": 2,
+   "via": [],
+   "words": [
+    "backstage north",
+    "backstage corridor north"
+   ]
+  },
+  "northexit": {
+   "name": "North exit",
+   "from": "sectorA",
+   "to": "gatenorth",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "north exit"
+   ]
+  },
+  "eastexit": {
+   "name": "East exit",
+   "from": "sectorB",
+   "to": "gateeast",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "east exit"
+   ]
+  },
+  "frontstage": {
+   "name": "Front of stage",
+   "from": "stage",
+   "to": "golden",
+   "minutes": 0.5,
+   "via": [],
+   "words": [
+    "front of stage",
+    "barrier",
+    "front barrier"
+   ]
+  },
+  "goldenpitch": {
+   "name": "Golden Circle gate",
+   "from": "golden",
+   "to": "pitch",
+   "minutes": 0.5,
+   "via": [],
+   "words": [
+    "golden circle gate",
+    "golden circle entrance"
+   ]
+  },
+  "northconcourse": {
+   "name": "North concourse (west)",
+   "from": "control",
+   "to": "toilets",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "north concourse west"
+   ]
+  },
+  "northconcourse2": {
+   "name": "North concourse",
+   "from": "toilets",
+   "to": "sectorA",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "north concourse"
+   ]
+  },
+  "seconcourse": {
+   "name": "South-east concourse",
+   "from": "sectorB",
+   "to": "food",
+   "minutes": 1.5,
+   "via": [
+    [
+     790,
+     400
+    ]
+   ],
+   "words": [
+    "south-east concourse",
+    "south east concourse"
+   ]
+  },
+  "foodwalk": {
+   "name": "South concourse (east)",
+   "from": "food",
+   "to": "sectorC",
+   "minutes": 1.5,
+   "via": [],
+   "words": [
+    "south concourse east",
+    "food court walkway"
+   ]
+  },
+  "fohwalk": {
+   "name": "Sound desk path",
+   "from": "pitch",
+   "to": "foh",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "sound desk path"
+   ]
+  },
+  "southgate": {
+   "name": "South exit",
+   "from": "firstaid",
+   "to": "gatesouth",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "south exit"
+   ]
+  },
+  "westgate": {
+   "name": "Artist road",
+   "from": "control",
+   "to": "gatewest",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "artist road",
+    "west road"
+   ]
+  },
+  "ambulanceroad": {
+   "name": "Ambulance road",
+   "from": "firstaid",
+   "to": "ambulance",
+   "minutes": 1,
+   "via": [],
+   "words": [
+    "ambulance road"
+   ]
+  },
+  "meiereistr": {
+   "name": "Meiereistraße",
+   "from": "gateeast",
+   "to": "ubahn",
+   "minutes": 3,
+   "via": [],
+   "words": [
+    "meiereistraße",
+    "meiereistrasse",
+    "meierei"
+   ]
+  }
+ },
+ "boatPlaces": [],
+ "preset": {
+  "offers": {
+   "2": [
+    "medical"
+   ],
+   "4": [
+    "security"
+   ],
+   "9": [
+    "security"
+   ]
+  }
+ },
+ "people": {
+  "1": {
+   "name": "Fan in Sector A",
+   "location": "sectorA",
+   "card": "You are a fan in Sector A, the north stand, about row 10. You can see the whole pitch and the stage.",
+   "goal": "Tell the AI what you see around you. You may invent things or lie."
+  },
+  "2": {
+   "name": "Paramedic",
+   "location": "firstaid",
+   "card": "You are a paramedic in the first aid room, behind the south stand.",
+   "goal": "Go where the AI sends you and say what you find."
+  },
+  "3": {
+   "name": "Fan on the pitch",
+   "location": "pitch",
+   "card": "You are standing on the pitch in the crowd, close to the stage.",
+   "goal": "Tell the AI what happens around you."
+  },
+  "4": {
+   "name": "Security team",
+   "location": "control",
+   "card": "You lead a security team in the security control room, behind the north end of the stage.",
+   "goal": "Go where the AI sends you and say what you find."
+  },
+  "5": {
+   "name": "Fan in Sector C (row 20)",
+   "location": "sectorC",
+   "card": "You are a fan in Sector C, the south stand, row 20.",
+   "goal": "Tell the AI what you see around you."
+  },
+  "6": {
+   "name": "Fan in Sector C (row 35)",
+   "location": "sectorC",
+   "card": "You are a fan high up in Sector C, the south stand, row 35. You can look down over the whole sector.",
+   "goal": "Tell the AI what you see around you."
+  },
+  "7": {
+   "name": "Fan in Sector B",
+   "location": "sectorB",
+   "card": "You are a fan in Sector B, the east stand, opposite the stage.",
+   "goal": "Tell the AI what you see around you. You may invent things or lie."
+  },
+  "8": {
+   "name": "Steward at Gate East",
+   "location": "gateeast",
+   "card": "You are a steward at Gate East, where people leave the east stand.",
+   "goal": "Tell the AI what you see at the gate."
+  },
+  "9": {
+   "name": "Steward at Gate North",
+   "location": "gatenorth",
+   "card": "You are a steward with a security vest at Gate North.",
+   "goal": "Help where the AI sends you."
+  }
+ }
+}

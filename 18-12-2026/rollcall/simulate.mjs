@@ -10,11 +10,12 @@ import { loadMap } from './maps.mjs';
 import { scenarios } from './scenarios.mjs';
 import { viennaScenarios } from './scenarios-vienna.mjs';
 import { festivalScenarios } from './scenarios-festival.mjs';
+import { stadiumScenarios } from './scenarios-stadium.mjs';
 
 const file = (n) => new URL(`./${n}`, import.meta.url);
 if (existsSync(file('.env'))) process.loadEnvFile(file('.env'));
 // [name, map, scenarios]. Add a set here and both simulate.mjs and proof.mjs run it.
-export const SETS = [['Vienna', loadMap('vienna'), viennaScenarios], ['Festival', loadMap('vienna', 'festival'), festivalScenarios], ['Backup town', loadMap('town'), scenarios]];
+export const SETS = [['Vienna', loadMap('vienna'), viennaScenarios], ['Festival', loadMap('vienna', 'festival'), festivalScenarios], ['Stadium', loadMap('vienna', 'stadium'), stadiumScenarios], ['Backup town', loadMap('town'), scenarios]];
 export const idOf = (world, name) => { const n = name.replaceAll('_', ' '); if (world.places[n] || world.links[n]) return n; const id = Object.keys(world.links).find((k) => world.links[k].name === n); if (!id) throw new Error(`Test uses unknown street ${n}`); return id; };
 
 export function fromMeaning(world, state, meaning) {

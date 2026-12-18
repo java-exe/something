@@ -3,9 +3,9 @@
 
 const ACTIVE = new Set(['unconfirmed', 'confirmed', 'disputed']);
 const OPEN_TASK = new Set(['proposed', 'approved', 'blocked']);
-const OFFER_FOR = { evacuation: ['vehicle', 'boat'], medical: ['medical'] };
+const OFFER_FOR = { evacuation: ['vehicle', 'boat'], medical: ['medical'], security: ['security'] };
 export const NEEDS = Object.keys(OFFER_FOR);
-export const OFFERS = ['vehicle', 'boat', 'medical'];
+export const OFFERS = ['vehicle', 'boat', 'medical', 'security'];
 
 export function createEngine(world, now = Date.now) {
   const s = { people: {}, facts: [], tasks: [], messages: [], log: [], version: 0 };
@@ -69,8 +69,9 @@ export function createEngine(world, now = Date.now) {
   // ---- reports ----
   function computeStatus(f) {
     if (f.override) return f.override;
-    // A caller who never said where they are cannot confirm a danger. They can still disagree.
-    const votes = Object.entries(f.votes).filter(([id, v]) => v !== 'bad' || person(id)?.location).map(([, v]) => v);
+    // Only a caller with a role in the exercise who said where they are can confirm a danger. Made-up caller
+    // numbers can still disagree (which only makes a report disputed), but never confirm one.
+    const votes = Object.entries(f.votes).filter(([id, v]) => v !== 'bad' || (world.people[id] && person(id)?.location)).map(([, v]) => v);
     const yes = votes.filter((v) => v === 'bad').length, no = votes.length - yes;
     let status;
     if (!yes) status = f.wasBad ? 'false' : 'clear';
@@ -82,23 +83,22 @@ export function createEngine(world, now = Date.now) {
     return status;
   }
 
-  function findFact(r) {
+  function findFact(r, from) {
     const here = s.facts.filter((f) => f.target === r.target);
     const named = here.find((f) => f.id === Number(r.about));
     if (named) return named;
     if (world.links[r.target]) return here.at(-1); // a road is simply usable or not
-    if (r.state === 'ok') {
-      const active = here.filter((f) => ACTIVE.has(f.status));
-      return active.length === 1 ? active[0] : here.find((f) => f.status === 'clear');
-    }
-    return undefined;
+    const active = here.filter((f) => ACTIVE.has(f.status));
+    if (r.state === 'ok') return active.length === 1 ? active[0] : here.find((f) => f.status === 'clear');
+    // One open problem at a place: a second report there is about the same thing (a confirmation, or the same caller again).
+    return active.length === 1 ? active[0] : active.find((f) => f.votes[from] === 'bad');
   }
 
   function report(from, r) {
     if (!['bad', 'ok'].includes(r.state) || !(world.places[r.target] || world.links[r.target])) return null;
     join(from);
     const summary = String(r.summary || '').trim().slice(0, 160) || `Problem at ${targetName(r.target)}`;
-    let f = findFact(r);
+    let f = findFact(r, from);
     if (!f) {
       f = { id: nextId++, target: r.target, summary, votes: {}, told: [], asked: [], status: null, wasBad: false, override: null, by: from, at: now(), changedAt: now() };
       s.facts.push(f);
@@ -267,7 +267,7 @@ export function createEngine(world, now = Date.now) {
         o.status = 'cancelled';
         tell(o.helper, `You can stand down. Someone else is now helping ${p.name}.`, { taskId: o.id, kind: 'task' });
       }
-      const job = t.need === 'medical' ? `Please give medical help to ${p.name}` : `Please pick up ${p.name}`;
+      const job = t.need === 'medical' ? `Please give medical help to ${p.name}` : t.need === 'security' ? `Please go to ${p.name} and keep people safe` : `Please pick up ${p.name}`;
       tell(t.helper, `${job} at ${targetName(t.to)}: ${describe(t.route)}.`, { taskId: t.id, kind: 'task' });
       tell(t.person, `${h.name} is coming to help you, in about ${t.route.minutes} minutes.`, { taskId: t.id, kind: 'task' });
     } else proposeRescues();
@@ -298,14 +298,35 @@ export function createEngine(world, now = Date.now) {
     return asked;
   }
 
+  // Only a person on the screen can do this: tell every caller about a report, not just the people it affects.
+  function tellEveryone(factId) {
+    const f = s.facts.find((x) => x.id === Number(factId));
+    if (!f || !ACTIVE.has(f.status)) return false;
+    const name = targetName(f.target);
+    const text = f.status === 'disputed'
+      ? `Announcement for everyone: there may be a problem at ${name}. Please avoid ${name} until we know more.`
+      : `Announcement for everyone: ${f.status === 'confirmed' ? '' : 'unconfirmed report: '}${f.summary}. Please stay away from ${name}.`;
+    for (const p of Object.values(s.people)) {
+      if (!f.told.includes(p.id)) f.told.push(p.id);
+      tell(p.id, text, { factId: f.id, kind: 'broadcast' });
+    }
+    log('fact', `Told everyone: ${f.summary}`, { factId: f.id });
+    return true;
+  }
+
   // Skips ahead to the interesting part: the van is already on its way to the flats.
   function presetRescue() {
     for (const id of Object.keys(world.people)) join(id);
+    if (world.preset) { // a venue lists who is on duty; nothing has happened yet
+      for (const [id, offers] of Object.entries(world.preset.offers ?? {})) updatePerson(id, { offers });
+      for (const m of s.messages) m.deliveredAt = now();
+      return;
+    }
     updatePerson('2', { offers: ['vehicle'] });
     updatePerson('3', { needs: ['evacuation'], status: 'danger' });
     decide(s.tasks.at(-1).id, true);
     for (const m of s.messages) m.deliveredAt = now();
   }
 
-  return { state: s, world, join, report, clarify, updatePerson, collect, decide, override, notify, askAboutGaps, presetRescue, route, describe, targetName };
+  return { state: s, world, join, report, clarify, updatePerson, collect, decide, override, notify, askAboutGaps, presetRescue, tellEveryone, route, describe, targetName };
 }

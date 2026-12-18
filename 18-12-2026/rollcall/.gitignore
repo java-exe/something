@@ -3,3 +3,8 @@ keys.json
 node_modules
 percept/.venv/
 __pycache__/
+
+# Kokoro voice model (download, ~120 MB)
+voice-tests/kokoro/*.onnx
+voice-tests/kokoro/*.bin
+wildcard-phones.html

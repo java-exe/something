@@ -9,8 +9,9 @@ const json = (name) => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.
 // On the Vienna map, WORLD picks the story: the flood (default) or WORLD=festival for world-festival.json.
 export function loadMap(which = process.env.MAP || 'vienna', story = process.env.WORLD || 'flood') {
   if (which === 'town') return town(json('world.json'));
+  if (story === 'stadium') return town(json('world-stadium.json')); // a concert in the Ernst Happel Stadion, drawn by hand
   if (which === 'vienna') {
-    if (!['flood', 'vienna', 'festival'].includes(story)) throw new Error(`Unknown WORLD "${story}". Use flood or festival.`);
+    if (!['flood', 'vienna', 'festival'].includes(story)) throw new Error(`Unknown WORLD "${story}". Use flood, festival or stadium.`);
     const w = json(story === 'festival' ? 'world-festival.json' : 'world-vienna.json');
     return city(w, json(w.roads));
   }

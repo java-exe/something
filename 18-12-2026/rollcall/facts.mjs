@@ -4,8 +4,8 @@
 
 import { NEEDS, OFFERS } from './engine.mjs';
 
-const NEED_WORDS = { evacuation: /evacu|stuck|trapped|pick.?up|rescue|get out|raus|abhol/i, medical: /medic|doctor|hurt|injur|bleed|ambulance|arzt|verletz/i };
-const OFFER_WORDS = { vehicle: /vehicle|van|car|truck|bus|taxi|drive|auto|transporter/i, boat: /boat|boot/i, medical: /medic|doctor|nurse|paramedic|ambulance|first aid|arzt|ärzt|pfleg|sanit/i };
+const NEED_WORDS = { evacuation: /evacu|stuck|trapped|pick.?up|rescue|get out|raus|abhol/i, medical: /medic|doctor|hurt|injur|bleed|ambulance|unconscious|collaps|faint|passed out|arzt|verletz|bewusstlos/i, security: /secur|police|knife|weapon|threat|attack|fight|polizei|messer|waffe/i };
+const OFFER_WORDS = { vehicle: /vehicle|van|car|truck|bus|taxi|drive|auto|transporter/i, boat: /boat|boot/i, medical: /medic|doctor|nurse|paramedic|ambulance|first aid|arzt|ärzt|pfleg|sanit/i, security: /security|guard|police|polizei/i };
 const pick = (text, table, allowed) => Object.keys(table).filter((k) => allowed.includes(k) && table[k].test(String(text || '')));
 
 // Roads people are probably talking about: on a rescue route or already reported.
@@ -23,6 +23,7 @@ export function cleanFacts(raw) {
     myLocation: s(raw.my_location ?? raw.myLocation),
     needs: s(raw.needs), offers: s(raw.offers),
     cannotHelp: raw.cannot_help === true || raw.cannot_help === 'true',
+    camera: raw.camera === true,
     answer: /^(yes|ja)$/i.test(s(raw.answer, 5)) ? 'yes' : /^(no|nein)$/i.test(s(raw.answer, 5)) ? 'no' : '',
   };
 }
@@ -42,9 +43,13 @@ export function factsToChanges(world, state, from, f) {
   if (out.person.needs.length) out.person.status = 'danger';
   out.person.unavailable = f.cannotHelp;
 
+  const near = out.person.location ?? me?.location;
+  // A camera picture with no place named shows where the caller is.
+  if (f.camera && !f.place && near && world.places[near]) f.place = world.places[near].name;
   if (f.place && f.state) {
-    const near = out.person.location ?? me?.location;
-    const hit = world.hear(f.place, { near, likely: likelyRoads(state) })[0];
+    let hit = world.hear(f.place, { near, likely: likelyRoads(state) })[0];
+    // A camera shows the spot in front of the caller, not a whole street: report it at their place.
+    if (hit && f.camera && near && world.places[near] && world.links[hit.id] && !world.links[hit.id].bridge) hit = { id: near, sure: true };
     if (!hit) missed = f.place;
     else {
       const name = (world.places[hit.id] ?? world.links[hit.id]).name;

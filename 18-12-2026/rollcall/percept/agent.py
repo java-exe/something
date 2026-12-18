@@ -29,7 +29,10 @@ load_dotenv(HERE / ".env.local")
 
 log = logging.getLogger("rollcall")
 SERVER = os.environ.get("ROLLCALL_URL", f"http://127.0.0.1:{os.environ.get('PORT', '8788')}").rstrip("/")
-CALL_KEY = json.loads((ROOT / "keys.json").read_text("utf-8"))["call"]
+KEYS = ROOT / "keys.json"
+CALL_KEY = os.environ.get("ROLLCALL_CALL_KEY") or (json.loads(KEYS.read_text("utf-8"))["call"] if KEYS.exists() else "")
+if not CALL_KEY:
+    raise SystemExit("No call key: start the ROLLCALL server once (it creates keys.json), or set ROLLCALL_CALL_KEY.")
 POLL_SECONDS = float(os.environ.get("ROLLCALL_POLL_SECONDS", "1.2"))
 VOICE = os.environ.get("PERCEPT_VOICE", "sophie")
 NEWS_ROLE = os.environ.get("ROLLCALL_NEWS_ROLE", "user")  # how news enters the call: "user" or "system"
@@ -39,6 +42,7 @@ AGENT_NAME = os.environ.get("LIVEKIT_AGENT_NAME", "rollcall")
 
 def load_world():
     name = "world.json" if os.environ.get("MAP") == "town" else (
+        "world-stadium.json" if os.environ.get("WORLD") == "stadium" else
         "world-festival.json" if os.environ.get("WORLD") == "festival" else "world-vienna.json")
     path = ROOT / name
     return json.loads(path.read_text("utf-8")) if path.exists() else {}
@@ -73,7 +77,9 @@ def role_of(caller):
     return f"In this exercise caller {caller} plays the {p.get('name', '')} at {place}. Their role card says: {card}"
 
 
-STORY = "an evening festival on the Donauinsel" if os.environ.get("WORLD") == "festival" else "a flood around the Danube"
+STORY = {"festival": "an evening festival on the Donauinsel",
+         "stadium": "a sold-out concert night in the Ernst Happel Stadion, with fans in different seating sectors"}.get(
+    os.environ.get("WORLD", ""), "a flood around the Danube")
 
 INSTRUCTIONS = """You are ROLLCALL, an AI coordinator in an EXERCISE in Vienna: {story}.
 You talk with one caller. Many other people are on calls with you at the same time, and a coordination
@@ -99,8 +105,9 @@ PLACE NAMES: {places}
   "correction". Never make a report sound more certain than it is. Use the street and bridge names exactly.
 - If the news asks "Did you mean ...?", ask the caller exactly that and wait for their yes or no.
 - If the caller shows you something with their camera, look at it and call report_what_i_see with a short,
-  factual description of what is visible (water level, damage, blocked road, people). Do not guess place
-  names from the picture; ask the caller where it is if you don't know.
+  factual description of what is visible (water level, damage, blocked road, people). Set place if the caller
+  said where it is; otherwise leave it empty and the caller's own location is used. Do not guess place names
+  from the picture alone. Then tell the caller in one sentence what you saw.
 - If the caller asks whether there is anything new, call check_for_news.
 - After answering, ask ONE short question to keep them talking, such as "What can you see now?"
 
@@ -166,8 +173,8 @@ class Rollcall(Agent):
             state: "bad" if that place is blocked, damaged, flooded or dangerous; "ok" if it is open, intact or safe; empty if no claim
             sure: false if you are not sure which place the caller meant
             my_location: where the caller says they are right now; empty if they did not say
-            needs: "evacuation" if the caller is stuck or must be picked up, "medical" if someone is hurt; empty otherwise
-            offers: "vehicle", "boat" or "medical" if the caller can help with that; empty otherwise
+            needs: "evacuation" if the caller is stuck or must be picked up, "medical" if someone is hurt, ill or unconscious, "security" if someone threatens people or has a weapon; empty otherwise
+            offers: "vehicle", "boat", "medical" or "security" if the caller can help with that; empty otherwise
             cannot_help: true if the caller says they can no longer help
             answer: "yes" or "no" if the caller is answering a "Did you mean ...?" question; empty otherwise
         """
@@ -179,15 +186,21 @@ class Rollcall(Agent):
         return f"ROLLCALL NEWS for this caller, tell them now: {news}" if news else "Recorded. No news for this caller yet."
 
     @function_tool
-    async def report_what_i_see(self, description: str) -> str:
-        """Pass on what the caller's camera shows, so other callers can be warned.
+    async def report_what_i_see(self, description: str, place: str = "", state: str = "bad") -> str:
+        """Pass on what the caller's camera shows, so other callers can be warned. Counts as an eyewitness report.
 
         Args:
             description: a short factual description of what is visible, e.g. "water over the road, cars stuck"
+            place: the place or road shown, from PLACE NAMES, if the caller said where it is; empty means where the caller is
+            state: "bad" if what you see is a danger or blockage, "ok" if it shows the place is fine
         """
         self.reported_at = time.monotonic()
-        reply = await self.link.turn(f"(camera) I can see: {description}")
-        return news_text(reply) or "Passed on. No news for this caller yet."
+        facts = {"what": f"Seen on camera: {description}", "place": place, "state": state if state in ("bad", "ok") else "bad",
+                 "sure": True, "camera": True}
+        log.info("Percept-1 saw: %s", facts)
+        reply = await self.link.turn(facts["what"], facts)
+        news = news_text(reply)
+        return f"ROLLCALL NEWS for this caller, tell them now: {news}" if news else "Passed on to the other calls as an eyewitness report."
 
     @function_tool
     async def check_for_news(self) -> str:
